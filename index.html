@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="cinema">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Cine para Ciegos por AudescAI: catálogo público y gratuito de películas y cortometrajes con audiodescripción en español. 100% accesible para lectores de pantalla.">
+  <meta name="theme-color" content="#0a0a0b">
+  <title>Cine para Ciegos — Catálogo Público de Cine Audiodescrito | AudescAI</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,300;0,400;0,500;0,600;0,700;0,900;1,300;1,400&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- Luces ambientales decorativas estilo AudescAI (ignoradas por lectores de pantalla) -->
+  <div class="ambient-backdrop" aria-hidden="true">
+    <div class="blob blob-primary"></div>
+    <div class="blob blob-accent"></div>
+  </div>
+
+  <!-- Enlaces de salto rápido para teclado y lectores de pantalla (NVDA / JAWS / VoiceOver) -->
+  <nav class="skip-links" aria-label="Saltos rápidos de accesibilidad">
+    <a class="skip-link" href="#buscador-peliculas">Saltar al buscador de películas</a>
+    <a class="skip-link" href="#catalogo-principal">Saltar al catálogo de películas</a>
+  </nav>
+
+  <!-- Barra superior unificada con la identidad visual de audescai.tech -->
+  <header class="site-header" role="banner">
+    <div class="container header-inner">
+      <div class="brand-group">
+        <a href="/" class="brand-link" aria-label="Cine para Ciegos por AudescAI, ir al inicio">
+          <span class="brand-mark" aria-hidden="true">AD</span>
+          <span class="brand-name">Cine para Ciegos</span>
+          <span class="brand-pill">by AudescAI</span>
+        </a>
+      </div>
+
+      <nav class="header-actions" aria-label="Acciones principales y herramientas para creadores">
+        <button
+          type="button"
+          id="btn-contraste"
+          class="btn btn-ghost btn-small"
+          aria-pressed="false"
+          aria-label="Activar modo de ultra alto contraste"
+        >
+          <span aria-hidden="true" id="icono-contraste">◐</span>
+          <span id="texto-contraste">Alto contraste</span>
+        </button>
+
+        <button
+          type="button"
+          id="btn-auth"
+          class="btn btn-ghost"
+          aria-haspopup="dialog"
+        >
+          Iniciar sesión
+        </button>
+
+        <a
+          href="https://audescai.tech"
+          class="btn btn-primary"
+          id="link-creadores"
+        >
+          <span>Crear / Editar audiodescripciones</span>
+          <span aria-hidden="true">→</span>
+        </a>
+      </nav>
+    </div>
+
+    <!-- Barra informativa de sesión activa (oculta si no hay sesión) -->
+    <div id="barra-sesion" class="session-bar" hidden>
+      <div class="container session-bar-inner">
+        <p id="texto-sesion" class="session-text" role="status" aria-live="polite"></p>
+        <div class="session-actions">
+          <a href="https://audescai.tech" class="session-link">Ir a mi estudio en AudescAI →</a>
+          <button type="button" id="btn-logout" class="btn btn-small btn-ghost">
+            Cerrar sesión
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main id="contenido-principal" class="site-main" tabindex="-1">
+    <!-- Hero editorial integrado con la estética de audescai.tech + buscador accesible -->
+    <section class="hero-section" aria-labelledby="titulo-portal">
+      <div class="container hero-inner">
+        <div class="hero-copy">
+          <p class="section-label">
+            <span class="gold-line" aria-hidden="true"></span>
+            <span>Accesibilidad Cinematográfica · Catálogo Público</span>
+          </p>
+          <h1 id="titulo-portal" class="hero-title">
+            Cine para <span class="hero-italic">ciegos,</span>
+            <span class="gold-text">al oído.</span>
+          </h1>
+          <p class="hero-subtitle">
+            Escucha películas y cortometrajes audiodescritos de forma gratuita y sin registro. Formato de audio MP3 ligero optimizado para lectores de pantalla NVDA, JAWS y VoiceOver.
+          </p>
+        </div>
+
+        <!-- Buscador semántico accesible en tarjeta glassmorphism -->
+        <div class="search-card bento-card">
+          <h2 id="titulo-busqueda" class="search-heading">Buscar en la biblioteca</h2>
+          <form id="form-busqueda" role="search" aria-labelledby="titulo-busqueda" class="search-form" novalidate>
+            <label for="buscador-peliculas" class="search-label">
+              Filtrar por título de película o cortometraje
+            </label>
+            <p id="ayuda-busqueda" class="search-help">
+              Resultados instantáneos al escribir. Consejo para lectores de pantalla: pulsa la tecla <kbd>3</kbd> o <kbd>H</kbd> para saltar directamente entre cada película.
+            </p>
+            <div class="search-input-row">
+              <input
+                type="search"
+                id="buscador-peliculas"
+                name="q"
+                class="search-input"
+                placeholder="Escribe un título (ej. El viaje, Cortometraje...)"
+                autocomplete="off"
+                aria-describedby="ayuda-busqueda estado-catalogo"
+              >
+              <button
+                type="button"
+                id="btn-limpiar-busqueda"
+                class="btn btn-ghost"
+                hidden
+              >
+                Limpiar búsqueda
+              </button>
+            </div>
+          </form>
+
+          <!-- Región viva ARIA para anunciar resultados sin mover el foco -->
+          <div
+            id="estado-catalogo"
+            class="catalog-status"
+            role="status"
+            aria-live="polite"
+            aria-atomic="true"
+          >
+            Cargando catálogo público de películas audiodescritas...
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Catálogo público de películas (Firestore: catalogo_peliculas donde publicada == true) -->
+    <section
+      id="catalogo-principal"
+      class="catalog-section"
+      aria-labelledby="titulo-catalogo"
+      aria-busy="true"
+    >
+      <div class="container">
+        <div class="catalog-header-row">
+          <div>
+            <p class="section-label">
+              <span class="gold-line" aria-hidden="true"></span>
+              <span>Cartelera Accesible</span>
+            </p>
+            <h2 id="titulo-catalogo" class="section-heading">
+              Películas y cortometrajes disponibles
+            </h2>
+          </div>
+          <button
+            type="button"
+            id="btn-recargar"
+            class="btn btn-ghost btn-small"
+            aria-label="Actualizar listado de películas del catálogo"
+          >
+            ↻ Actualizar catálogo
+          </button>
+        </div>
+
+        <!-- Estado de carga -->
+        <div id="contenedor-carga" class="state-box bento-card" aria-hidden="true">
+          <p class="state-title">Conectando con la cartelera de AudescAI...</p>
+          <p class="state-desc">Cargando portadas y pistas de audiodescripción.</p>
+        </div>
+
+        <!-- Estado vacío o sin coincidencias -->
+        <div id="contenedor-vacio" class="state-box bento-card" hidden>
+          <h3 id="titulo-vacio" class="state-title">No hay películas para mostrar</h3>
+          <p id="descripcion-vacio" class="state-desc">
+            Aún no se han publicado obras en el catálogo público o ninguna coincide con tu búsqueda.
+          </p>
+        </div>
+
+        <!-- Estado de error -->
+        <div id="contenedor-error" class="state-box bento-card state-error" role="alert" hidden>
+          <h3 class="state-title">No se pudo cargar el catálogo</h3>
+          <p id="mensaje-error-catalogo" class="state-desc">
+            Verifica tu conexión a Internet o vuelve a intentarlo en unos momentos.
+          </p>
+          <button type="button" id="btn-reintentar" class="btn btn-primary">
+            Reintentar carga
+          </button>
+        </div>
+
+        <!-- Listado semántico de tarjetas -->
+        <ul id="lista-peliculas" class="catalog-grid" aria-label="Listado de películas audiodescritas" hidden></ul>
+      </div>
+    </section>
+
+    <!-- Banner inferior para creadores integrado con audescai.tech -->
+    <section class="creator-cta-section" aria-labelledby="titulo-cta-creadores">
+      <div class="container">
+        <div class="creator-cta bento-card">
+          <div class="creator-cta-copy">
+            <p class="section-label">
+              <span class="gold-line" aria-hidden="true"></span>
+              <span>Ecosistema AudescAI</span>
+            </p>
+            <h2 id="titulo-cta-creadores" class="creator-cta-title">
+              ¿Eres cineasta, docente o <span class="hero-italic">productora?</span>
+            </h2>
+            <p class="creator-cta-desc">
+              Genera, edita y publica audiodescripciones profesionales con Inteligencia Artificial bajo normativa WCAG 2.2 y UNE 153010 directamente en nuestro estudio web.
+            </p>
+          </div>
+          <div class="creator-cta-actions">
+            <a href="https://audescai.tech" class="btn btn-primary">
+              <span>Ir al estudio en audescai.tech</span>
+              <span aria-hidden="true">→</span>
+            </a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Pie de página alineado con audescai.tech -->
+  <footer class="site-footer" role="contentinfo">
+    <div class="container footer-grid">
+      <div class="footer-brand-col">
+        <div class="footer-brand">Cine para Ciegos</div>
+        <p class="footer-tagline">
+          Portal público de exhibición sonora impulsado por <strong>AudescAI</strong>. Automatizando la accesibilidad cinematográfica.
+        </p>
+        <div class="footer-badges" aria-label="Estándares de accesibilidad cumplidos">
+          <span class="compliance-badge badge-green">✓ WCAG 2.2</span>
+          <span class="compliance-badge badge-gold">UNE 153010</span>
+          <span class="compliance-badge badge-crimson">NVDA · JAWS · VoiceOver</span>
+        </div>
+      </div>
+
+      <div class="footer-col">
+        <h2 class="footer-heading">Navegación rápida</h2>
+        <a href="#buscador-peliculas" class="footer-link">Buscar películas</a>
+        <a href="#catalogo-principal" class="footer-link">Catálogo disponible</a>
+      </div>
+
+      <div class="footer-col">
+        <h2 class="footer-heading">Creadores y Editores</h2>
+        <a href="https://audescai.tech" class="footer-link">Estudio AudescAI (audescai.tech)</a>
+        <a href="https://audescai.tech/#pricing" class="footer-link">Planes para productoras</a>
+      </div>
+    </div>
+    <div class="container footer-bottom">
+      <p>© 2026 Cine para Ciegos · AudescAI. Acceso libre y gratuito para todos los oyentes.</p>
+    </div>
+  </footer>
+
+  <!-- Modal accesible de inicio de sesión Firebase Auth (misma estética glassmorphism rounded-3xl de audescai.tech) -->
+  <dialog id="modal-login" class="auth-dialog" aria-labelledby="titulo-modal-login" aria-describedby="desc-modal-login">
+    <div class="dialog-content">
+      <div class="dialog-header">
+        <div>
+          <p class="section-label">
+            <span class="gold-line" aria-hidden="true"></span>
+            <span>Cuenta AudescAI</span>
+          </p>
+          <h2 id="titulo-modal-login" class="dialog-title">Iniciar sesión</h2>
+        </div>
+        <button
+          type="button"
+          id="btn-cerrar-modal"
+          class="btn btn-ghost btn-small"
+          aria-label="Cerrar ventana de inicio de sesión"
+        >
+          ✕ Cerrar
+        </button>
+      </div>
+
+      <p id="desc-modal-login" class="dialog-desc">
+        Reproducir películas en <strong>cineparaciegos.com</strong> es gratis y no requiere cuenta. Inicia sesión si eres creador o editor registrado en <strong>audescai.tech</strong>.
+      </p>
+
+      <div id="estado-auth" class="auth-feedback" role="alert" aria-live="assertive" hidden></div>
+
+      <div class="auth-google-block">
+        <button type="button" id="btn-google-login" class="btn btn-ghost btn-full">
+          Continuar con Google
+        </button>
+      </div>
+
+      <div class="auth-divider" role="separator" aria-label="O iniciar sesión con correo electrónico">
+        <span>o con tu correo electrónico</span>
+      </div>
+
+      <form id="form-login" class="auth-form" novalidate>
+        <div class="form-group">
+          <label for="login-email" class="form-label">Correo electrónico</label>
+          <input
+            type="email"
+            id="login-email"
+            name="email"
+            class="form-input"
+            placeholder="tu@correo.com"
+            autocomplete="email"
+            required
+          >
+        </div>
+
+        <div class="form-group">
+          <label for="login-password" class="form-label">Contraseña</label>
+          <input
+            type="password"
+            id="login-password"
+            name="password"
+            class="form-input"
+            placeholder="••••••••"
+            autocomplete="current-password"
+            required
+          >
+        </div>
+
+        <div class="dialog-actions">
+          <button type="submit" id="btn-submit-login" class="btn btn-primary btn-full">
+            Entrar con mi cuenta
+          </button>
+        </div>
+      </form>
+    </div>
+  </dialog>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

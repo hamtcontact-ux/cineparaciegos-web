@@ -1,51 +1,31 @@
-# Cine para Ciegos (`cineparaciegos.com`)
+# CineParaCiegos (`cineparaciegos.com`)
 
-Portal público, gratuito y **100% accesible** de películas y cortometrajes con audiodescripción (audio MP3 ligero + portada WebP), conectado a Firebase (`audescai-tech`).
+Portal público de streaming de películas y cortometrajes audiodescritos con estética oscura estilo **Netflix / PelisMaster / Flixcorn**, **100% accesible** para lectores de pantalla (NVDA, JAWS, VoiceOver) y navegación por teclado.
 
 ## Características principales
 
-- **Acceso libre sin registro**: consulta la colección pública `catalogo_peliculas` (`publicada == true`) en Cloud Firestore.
-- **Accesibilidad WCAG 2.2 AAA**:
-  - Compatible con lectores de pantalla (**NVDA, JAWS, VoiceOver y TalkBack**).
-  - Jerarquía estricta de encabezados (`h1` → `h2` → `h3` por cada película), regiones ARIA (`banner`, `search`, `main`, `contentinfo`) y avisos dinámicos con `aria-live="polite"`.
-  - Alto contraste (modo oscuro y modo claro conmutables + soporte `forced-colors` de Windows), navegación íntegra por teclado y enlaces de salto rápido (*skip links*).
-  - Reproductor HTML5 nativo (`<audio controls preload="metadata">`) con pausa automática de otros reproductores activos.
-- **Integración con Creadores**: enlace directo en cabecera a [audescai.tech](https://audescai.tech) e inicio de sesión opcional con Firebase Auth.
-- **Despliegue ultraligero para Coolify**: contenedor `nginx:alpine` en el **puerto 80** (`healthcheck` en `/healthz`).
+- **Sistema de diseño oscuro**: `--bg: #141414`, `--bg-2: #1f1f1f`, `--bg-3: #2c2c2c`, `--primary: #e50914`, `--secondary: #f5c518`.
+- **Consulta pública segura en Cloud Firestore (`audescai-tech`)**: filtra estrictamente la colección `catalogo_peliculas` con `where("publicada", "==", true)`.
+- **Hero Banner + Filas por Género + Buscador en vivo**: búsqueda instantánea por título o género y píldoras rápidas de filtrado.
+- **Reproductor de audio fijo inferior estilo Plyr / PelisMaster**:
+  - Portada miniatura, título, Play/Pausa, `-15s` / `+15s`, barra de progreso roja (`#e50914`) y control de volumen deslizable rojo con `--value` dinámico y atributos ARIA (`role="slider"`, `aria-label="Volumen"`, `aria-valuemin="0"`, `aria-valuemax="100"`).
+  - Atajos de teclado: `Tab`, `Espacio` (Play/Pausa) y `Flechas Izquierda/Derecha` (`-15s` / `+15s`).
+- **Autenticación unificada con `audescai.tech` + Panel de Administrador**:
+  - Modal de inicio de sesión, registro y verificación de correo idéntico a `audescai.tech`.
+  - Al iniciar sesión con cuenta Admin (`editor.online.latam@gmail.com` o `role == "admin"`), habilita la subida, edición y eliminación directa de películas (con conversión automática de portadas a WebP, autodetección de duración MP3 y soporte para Firebase Storage o URLs de `api.audescai.tech`).
+- **Despliegue ligero en Coolify**: contenedor `nginx:alpine` en el puerto `80` (`/healthz`).
 
-## Estructura del proyecto
-
-- `index.html`: estructura semántica accesible.
-- `styles.css`: diseño responsive y alto contraste sin dependencias externas.
-- `app.js`: Firebase v10+ modular (Firestore + Auth) y buscador instantáneo por título.
-- `Dockerfile` y `nginx.conf`: imagen estática lista para producción en Coolify (puerto 80).
-
-## Esquema esperado en Firestore (`catalogo_peliculas`)
-
-Cada documento publicado en la colección `catalogo_peliculas` debe incluir:
+## Esquema de `catalogo_peliculas` en Cloud Firestore
 
 ```json
 {
   "publicada": true,
-  "titulo": "Nombre de la película o cortometraje",
-  "sinopsis": "Resumen accesible de la obra...",
-  "duracion": "18 min",
-  "portada_webp": "https://.../portada.webp",
-  "audio_mp3": "https://.../audiodescripcion.mp3",
-  "genero": "Cortometraje",
-  "fecha_publicacion": "2026-12-17T00:00:00Z"
-}
-```
-
-*(El frontend también reconoce alias habituales como `portada` / `portada_url` y `audio_url` / `mp3_url`).*
-
-### Regla recomendada en `firestore.rules` (`audescai-tech`)
-
-Para permitir que cualquier oyente sin cuenta lea únicamente las películas publicadas:
-
-```javascript
-match /catalogo_peliculas/{peliculaId} {
-  allow read: if resource.data.publicada == true;
-  allow write: if isAuthenticated(); // o isSuperAdmin() según tu flujo en audescai.tech
+  "titulo": "Nombre de la película",
+  "sinopsis": "Sinopsis accesible...",
+  "genero": "Drama",
+  "duracion": "1 h 42 min",
+  "audio_url": "https://api.audescai.tech/.../audio.mp3",
+  "portada_url": "https://.../portada.webp",
+  "fecha_publicacion": "Timestamp"
 }
 ```

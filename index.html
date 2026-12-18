@@ -1,338 +1,676 @@
 <!DOCTYPE html>
-<html lang="es" data-theme="cinema">
+<html lang="es">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="Cine para Ciegos por AudescAI: catálogo público y gratuito de películas y cortometrajes con audiodescripción en español. 100% accesible para lectores de pantalla.">
-  <meta name="theme-color" content="#0a0a0b">
-  <title>Cine para Ciegos — Catálogo Público de Cine Audiodescrito | AudescAI</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,300;0,400;0,500;0,600;0,700;0,900;1,300;1,400&display=swap" rel="stylesheet">
+  <meta name="description" content="CineParaCiegos: catálogo público de películas y cortometrajes audiodescritos en streaming de audio ligero. 100% accesible para lectores de pantalla y teclado.">
+  <meta name="theme-color" content="#141414">
+  <title>CineParaCiegos — Películas y Series Audiodescritas</title>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <!-- Luces ambientales decorativas estilo AudescAI (ignoradas por lectores de pantalla) -->
-  <div class="ambient-backdrop" aria-hidden="true">
-    <div class="blob blob-primary"></div>
-    <div class="blob blob-accent"></div>
-  </div>
-
-  <!-- Enlaces de salto rápido para teclado y lectores de pantalla (NVDA / JAWS / VoiceOver) -->
-  <nav class="skip-links" aria-label="Saltos rápidos de accesibilidad">
-    <a class="skip-link" href="#buscador-peliculas">Saltar al buscador de películas</a>
+  <!-- Saltos rápidos para lectores de pantalla (NVDA / JAWS / VoiceOver) y teclado -->
+  <nav class="skip-links" aria-label="Enlaces de salto rápido">
+    <a class="skip-link" href="#buscador-peliculas">Saltar al buscador</a>
+    <a class="skip-link" href="#filtros-genero">Saltar a filtros de género</a>
     <a class="skip-link" href="#catalogo-principal">Saltar al catálogo de películas</a>
+    <a class="skip-link" href="#reproductor-fijo" id="skip-to-player" hidden>Saltar al reproductor de audio</a>
   </nav>
 
-  <!-- Barra superior unificada con la identidad visual de audescai.tech -->
-  <header class="site-header" role="banner">
-    <div class="container header-inner">
-      <div class="brand-group">
-        <a href="/" class="brand-link" aria-label="Cine para Ciegos por AudescAI, ir al inicio">
-          <span class="brand-mark" aria-hidden="true">AD</span>
-          <span class="brand-name">Cine para Ciegos</span>
-          <span class="brand-pill">by AudescAI</span>
+  <!-- Navbar fija superior estilo Netflix / PelisMaster -->
+  <header class="navbar" role="banner">
+    <div class="navbar-inner">
+      <div class="navbar-left">
+        <a href="/" class="brand-logo" aria-label="CineParaCiegos, inicio">
+          <span class="brand-icon" aria-hidden="true">▶</span>
+          <span class="brand-text">CINE<span class="brand-highlight">PARACIEGOS</span></span>
         </a>
+
+        <!-- Buscador en vivo por título o género -->
+        <form id="form-busqueda" class="nav-search" role="search" aria-label="Buscar películas por título o género" novalidate>
+          <label for="buscador-peliculas" class="sr-only">Buscar por título o género</label>
+          <svg class="search-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <circle cx="11" cy="11" r="7"></circle>
+            <line x1="20" y1="20" x2="16.35" y2="16.35"></line>
+          </svg>
+          <input
+            type="search"
+            id="buscador-peliculas"
+            name="q"
+            class="nav-search-input"
+            placeholder="Buscar título o género..."
+            autocomplete="off"
+            aria-describedby="estado-catalogo"
+          >
+          <button
+            type="button"
+            id="btn-limpiar-busqueda"
+            class="search-clear-btn"
+            aria-label="Limpiar búsqueda"
+            hidden
+          >✕</button>
+        </form>
       </div>
 
-      <nav class="header-actions" aria-label="Acciones principales y herramientas para creadores">
+      <nav class="navbar-right" aria-label="Acciones de cuenta y estudio AudescAI">
+        <!-- Botón exclusivo de Administrador (solo visible tras login admin) -->
         <button
           type="button"
-          id="btn-contraste"
-          class="btn btn-ghost btn-small"
-          aria-pressed="false"
-          aria-label="Activar modo de ultra alto contraste"
+          id="btn-abrir-subida"
+          class="btn btn-admin"
+          hidden
         >
-          <span aria-hidden="true" id="icono-contraste">◐</span>
-          <span id="texto-contraste">Alto contraste</span>
+          <span aria-hidden="true">＋</span>
+          <span>Subir película</span>
         </button>
 
+        <a
+          href="https://audescai.tech"
+          class="btn btn-audescai"
+          id="link-audescai"
+        >
+          Crear / Editar en AudescAI
+        </a>
+
+        <!-- Botón Iniciar Sesión (oculto cuando hay sesión activa) -->
         <button
           type="button"
           id="btn-auth"
           class="btn btn-ghost"
           aria-haspopup="dialog"
         >
-          Iniciar sesión
+          Iniciar Sesión
         </button>
 
-        <a
-          href="https://audescai.tech"
-          class="btn btn-primary"
-          id="link-creadores"
-        >
-          <span>Crear / Editar audiodescripciones</span>
-          <span aria-hidden="true">→</span>
-        </a>
+        <!-- Chip de usuario autenticado -->
+        <div id="user-session-chip" class="user-chip" hidden>
+          <span id="user-badge-role" class="role-badge" hidden>ADMIN</span>
+          <span id="user-email-label" class="user-email"></span>
+          <button
+            type="button"
+            id="btn-logout"
+            class="btn-logout"
+            aria-label="Cerrar sesión"
+          >
+            Salir
+          </button>
+        </div>
       </nav>
     </div>
 
-    <!-- Barra informativa de sesión activa (oculta si no hay sesión) -->
-    <div id="barra-sesion" class="session-bar" hidden>
-      <div class="container session-bar-inner">
-        <p id="texto-sesion" class="session-text" role="status" aria-live="polite"></p>
-        <div class="session-actions">
-          <a href="https://audescai.tech" class="session-link">Ir a mi estudio en AudescAI →</a>
-          <button type="button" id="btn-logout" class="btn btn-small btn-ghost">
-            Cerrar sesión
+    <!-- Barra de filtros rápidos de género -->
+    <div class="genre-bar-wrapper">
+      <div class="genre-bar-inner">
+        <span id="label-filtros-genero" class="genre-bar-label">Géneros:</span>
+        <div
+          id="filtros-genero"
+          class="genre-pills"
+          role="toolbar"
+          aria-labelledby="label-filtros-genero"
+        >
+          <button type="button" class="genre-pill is-active" data-genero="TODOS" aria-pressed="true">
+            Todos
           </button>
         </div>
       </div>
     </div>
   </header>
 
-  <main id="contenido-principal" class="site-main" tabindex="-1">
-    <!-- Hero editorial integrado con la estética de audescai.tech + buscador accesible -->
-    <section class="hero-section" aria-labelledby="titulo-portal">
-      <div class="container hero-inner">
-        <div class="hero-copy">
-          <p class="section-label">
-            <span class="gold-line" aria-hidden="true"></span>
-            <span>Accesibilidad Cinematográfica · Catálogo Público</span>
-          </p>
-          <h1 id="titulo-portal" class="hero-title">
-            Cine para <span class="hero-italic">ciegos,</span>
-            <span class="gold-text">al oído.</span>
-          </h1>
-          <p class="hero-subtitle">
-            Escucha películas y cortometrajes audiodescritos de forma gratuita y sin registro. Formato de audio MP3 ligero optimizado para lectores de pantalla NVDA, JAWS y VoiceOver.
-          </p>
+  <main id="contenido-principal" class="main-content" tabindex="-1">
+    <!-- Región viva ARIA para lectores de pantalla -->
+    <div
+      id="estado-catalogo"
+      class="sr-status-banner"
+      role="status"
+      aria-live="polite"
+      aria-atomic="true"
+    >
+      Cargando catálogo público de CineParaCiegos...
+    </div>
+
+    <!-- Hero Banner Destacado (Película más reciente o destacada) -->
+    <section
+      id="hero-section"
+      class="hero-banner"
+      aria-labelledby="hero-titulo"
+      hidden
+    >
+      <div id="hero-backdrop" class="hero-backdrop" aria-hidden="true"></div>
+      <div class="hero-vignette" aria-hidden="true"></div>
+
+      <div class="container hero-container">
+        <div class="hero-poster-box">
+          <img
+            id="hero-poster"
+            class="hero-poster"
+            src=""
+            alt=""
+            decoding="async"
+          >
         </div>
 
-        <!-- Buscador semántico accesible en tarjeta glassmorphism -->
-        <div class="search-card bento-card">
-          <h2 id="titulo-busqueda" class="search-heading">Buscar en la biblioteca</h2>
-          <form id="form-busqueda" role="search" aria-labelledby="titulo-busqueda" class="search-form" novalidate>
-            <label for="buscador-peliculas" class="search-label">
-              Filtrar por título de película o cortometraje
-            </label>
-            <p id="ayuda-busqueda" class="search-help">
-              Resultados instantáneos al escribir. Consejo para lectores de pantalla: pulsa la tecla <kbd>3</kbd> o <kbd>H</kbd> para saltar directamente entre cada película.
-            </p>
-            <div class="search-input-row">
-              <input
-                type="search"
-                id="buscador-peliculas"
-                name="q"
-                class="search-input"
-                placeholder="Escribe un título (ej. El viaje, Cortometraje...)"
-                autocomplete="off"
-                aria-describedby="ayuda-busqueda estado-catalogo"
-              >
-              <button
-                type="button"
-                id="btn-limpiar-busqueda"
-                class="btn btn-ghost"
-                hidden
-              >
-                Limpiar búsqueda
-              </button>
-            </div>
-          </form>
+        <div class="hero-info">
+          <div class="hero-badges">
+            <span class="badge-featured">★ DESTACADA</span>
+            <span id="hero-genero" class="badge-genre"></span>
+            <span id="hero-duracion" class="badge-duration"></span>
+            <span class="badge-ad">AD · Audiodescrita</span>
+          </div>
 
-          <!-- Región viva ARIA para anunciar resultados sin mover el foco -->
-          <div
-            id="estado-catalogo"
-            class="catalog-status"
-            role="status"
-            aria-live="polite"
-            aria-atomic="true"
-          >
-            Cargando catálogo público de películas audiodescritas...
+          <h1 id="hero-titulo" class="hero-title">Cargando película destacada...</h1>
+          <p id="hero-sinopsis" class="hero-synopsis"></p>
+
+          <div class="hero-actions">
+            <button
+              type="button"
+              id="btn-hero-play"
+              class="btn btn-play-hero"
+            >
+              <span aria-hidden="true">▶</span>
+              <span>Escuchar ahora</span>
+            </button>
+
+            <button
+              type="button"
+              id="btn-hero-edit"
+              class="btn btn-ghost"
+              hidden
+            >
+              ✎ Editar destacada
+            </button>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- Catálogo público de películas (Firestore: catalogo_peliculas donde publicada == true) -->
+    <!-- Contenedor Principal del Catálogo (Filas por género + Cuadrícula) -->
     <section
       id="catalogo-principal"
-      class="catalog-section"
-      aria-labelledby="titulo-catalogo"
+      class="catalog-wrapper"
+      aria-label="Catálogo de películas audiodescritas"
       aria-busy="true"
     >
       <div class="container">
-        <div class="catalog-header-row">
-          <div>
-            <p class="section-label">
-              <span class="gold-line" aria-hidden="true"></span>
-              <span>Cartelera Accesible</span>
-            </p>
-            <h2 id="titulo-catalogo" class="section-heading">
-              Películas y cortometrajes disponibles
-            </h2>
+        <!-- Estado Cargando -->
+        <div id="contenedor-carga" class="state-panel" aria-hidden="true">
+          <div class="spinner" aria-hidden="true"></div>
+          <p class="state-title">Cargando cartelera audiodescrita...</p>
+          <p class="state-subtitle">Conectando con Cloud Firestore.</p>
+        </div>
+
+        <!-- Estado Vacío -->
+        <div id="contenedor-vacio" class="state-panel" hidden>
+          <h2 id="titulo-vacio" class="state-title">No hay películas disponibles</h2>
+          <p id="descripcion-vacio" class="state-subtitle">
+            Aún no hay títulos publicados o ninguno coincide con el filtro actual.
+          </p>
+          <div class="state-actions">
+            <button type="button" id="btn-reset-filtros" class="btn btn-ghost" hidden>
+              Ver todo el catálogo
+            </button>
+            <button type="button" id="btn-vacio-subir" class="btn btn-admin" hidden>
+              ＋ Subir primera película
+            </button>
           </div>
-          <button
-            type="button"
-            id="btn-recargar"
-            class="btn btn-ghost btn-small"
-            aria-label="Actualizar listado de películas del catálogo"
-          >
-            ↻ Actualizar catálogo
+        </div>
+
+        <!-- Estado Error -->
+        <div id="contenedor-error" class="state-panel state-error" role="alert" hidden>
+          <h2 class="state-title">No pudimos cargar el catálogo</h2>
+          <p id="mensaje-error-catalogo" class="state-subtitle">
+            Comprueba tu conexión a Internet o intenta de nuevo.
+          </p>
+          <button type="button" id="btn-reintentar" class="btn btn-play-hero">
+            Reintentar
           </button>
         </div>
 
-        <!-- Estado de carga -->
-        <div id="contenedor-carga" class="state-box bento-card" aria-hidden="true">
-          <p class="state-title">Conectando con la cartelera de AudescAI...</p>
-          <p class="state-desc">Cargando portadas y pistas de audiodescripción.</p>
-        </div>
-
-        <!-- Estado vacío o sin coincidencias -->
-        <div id="contenedor-vacio" class="state-box bento-card" hidden>
-          <h3 id="titulo-vacio" class="state-title">No hay películas para mostrar</h3>
-          <p id="descripcion-vacio" class="state-desc">
-            Aún no se han publicado obras en el catálogo público o ninguna coincide con tu búsqueda.
-          </p>
-        </div>
-
-        <!-- Estado de error -->
-        <div id="contenedor-error" class="state-box bento-card state-error" role="alert" hidden>
-          <h3 class="state-title">No se pudo cargar el catálogo</h3>
-          <p id="mensaje-error-catalogo" class="state-desc">
-            Verifica tu conexión a Internet o vuelve a intentarlo en unos momentos.
-          </p>
-          <button type="button" id="btn-reintentar" class="btn btn-primary">
-            Reintentar carga
-          </button>
-        </div>
-
-        <!-- Listado semántico de tarjetas -->
-        <ul id="lista-peliculas" class="catalog-grid" aria-label="Listado de películas audiodescritas" hidden></ul>
-      </div>
-    </section>
-
-    <!-- Banner inferior para creadores integrado con audescai.tech -->
-    <section class="creator-cta-section" aria-labelledby="titulo-cta-creadores">
-      <div class="container">
-        <div class="creator-cta bento-card">
-          <div class="creator-cta-copy">
-            <p class="section-label">
-              <span class="gold-line" aria-hidden="true"></span>
-              <span>Ecosistema AudescAI</span>
-            </p>
-            <h2 id="titulo-cta-creadores" class="creator-cta-title">
-              ¿Eres cineasta, docente o <span class="hero-italic">productora?</span>
-            </h2>
-            <p class="creator-cta-desc">
-              Genera, edita y publica audiodescripciones profesionales con Inteligencia Artificial bajo normativa WCAG 2.2 y UNE 153010 directamente en nuestro estudio web.
-            </p>
-          </div>
-          <div class="creator-cta-actions">
-            <a href="https://audescai.tech" class="btn btn-primary">
-              <span>Ir al estudio en audescai.tech</span>
-              <span aria-hidden="true">→</span>
-            </a>
-          </div>
-        </div>
+        <!-- Contenedor dinámico de filas por género / cuadrícula de resultados -->
+        <div id="contenedor-filas" class="catalog-rows" hidden></div>
       </div>
     </section>
   </main>
 
-  <!-- Pie de página alineado con audescai.tech -->
   <footer class="site-footer" role="contentinfo">
-    <div class="container footer-grid">
-      <div class="footer-brand-col">
-        <div class="footer-brand">Cine para Ciegos</div>
-        <p class="footer-tagline">
-          Portal público de exhibición sonora impulsado por <strong>AudescAI</strong>. Automatizando la accesibilidad cinematográfica.
+    <div class="container footer-inner">
+      <div class="footer-left">
+        <span class="brand-text">CINE<span class="brand-highlight">PARACIEGOS</span></span>
+        <p class="footer-copy">
+          Streaming gratuito de cine audiodescrito en español. Compatible con NVDA, JAWS, VoiceOver y navegación completa por teclado.
         </p>
-        <div class="footer-badges" aria-label="Estándares de accesibilidad cumplidos">
-          <span class="compliance-badge badge-green">✓ WCAG 2.2</span>
-          <span class="compliance-badge badge-gold">UNE 153010</span>
-          <span class="compliance-badge badge-crimson">NVDA · JAWS · VoiceOver</span>
-        </div>
       </div>
-
-      <div class="footer-col">
-        <h2 class="footer-heading">Navegación rápida</h2>
-        <a href="#buscador-peliculas" class="footer-link">Buscar películas</a>
-        <a href="#catalogo-principal" class="footer-link">Catálogo disponible</a>
+      <div class="footer-right">
+        <a href="https://audescai.tech" class="footer-link">Estudio para creadores: audescai.tech</a>
       </div>
-
-      <div class="footer-col">
-        <h2 class="footer-heading">Creadores y Editores</h2>
-        <a href="https://audescai.tech" class="footer-link">Estudio AudescAI (audescai.tech)</a>
-        <a href="https://audescai.tech/#pricing" class="footer-link">Planes para productoras</a>
-      </div>
-    </div>
-    <div class="container footer-bottom">
-      <p>© 2026 Cine para Ciegos · AudescAI. Acceso libre y gratuito para todos los oyentes.</p>
     </div>
   </footer>
 
-  <!-- Modal accesible de inicio de sesión Firebase Auth (misma estética glassmorphism rounded-3xl de audescai.tech) -->
-  <dialog id="modal-login" class="auth-dialog" aria-labelledby="titulo-modal-login" aria-describedby="desc-modal-login">
-    <div class="dialog-content">
-      <div class="dialog-header">
-        <div>
-          <p class="section-label">
-            <span class="gold-line" aria-hidden="true"></span>
-            <span>Cuenta AudescAI</span>
-          </p>
-          <h2 id="titulo-modal-login" class="dialog-title">Iniciar sesión</h2>
+  <!-- ========================================================================
+       REPRODUCTOR DE AUDIO FIJO INFERIOR ESTILO PLYR / PELISMASTER
+       ======================================================================== -->
+  <aside
+    id="reproductor-fijo"
+    class="sticky-player"
+    aria-label="Reproductor de audiodescripción"
+    hidden
+  >
+    <audio id="audio-element" preload="metadata"></audio>
+
+    <div class="player-inner">
+      <!-- Info de película actual (portada mini + título) -->
+      <div class="player-track-info">
+        <img
+          id="player-cover"
+          class="player-mini-cover"
+          src=""
+          alt=""
+        >
+        <div class="player-meta">
+          <p id="player-title" class="player-title">Selecciona una película</p>
+          <p id="player-subtitle" class="player-subtitle">CineParaCiegos · MP3</p>
+        </div>
+      </div>
+
+      <!-- Controles centrales: -15s, Play/Pausa, +15s y Barra de Progreso Roja -->
+      <div class="player-center">
+        <div class="player-buttons" role="group" aria-label="Controles de reproducción">
+          <button
+            type="button"
+            id="btn-player-rew"
+            class="player-ctrl-btn"
+            aria-label="Retroceder 15 segundos"
+            title="Retroceder 15 segundos (Flecha izquierda)"
+          >
+            <span class="skip-text">-15s</span>
+          </button>
+
+          <button
+            type="button"
+            id="btn-player-toggle"
+            class="player-play-btn"
+            aria-label="Reproducir"
+            title="Reproducir o Pausar (Espacio)"
+          >
+            <span id="icon-player-toggle" aria-hidden="true">▶</span>
+          </button>
+
+          <button
+            type="button"
+            id="btn-player-fwd"
+            class="player-ctrl-btn"
+            aria-label="Adelantar 15 segundos"
+            title="Adelantar 15 segundos (Flecha derecha)"
+          >
+            <span class="skip-text">+15s</span>
+          </button>
+        </div>
+
+        <div class="player-timeline">
+          <span id="player-current-time" class="player-time" aria-hidden="true">00:00</span>
+          <div class="progress-wrapper">
+            <input
+              type="range"
+              id="player-progress"
+              class="plyr-range progress-range"
+              min="0"
+              max="100"
+              step="0.1"
+              value="0"
+              style="--progress: 0%;"
+              aria-label="Barra de progreso de la película"
+              aria-valuemin="0"
+              aria-valuemax="100"
+              aria-valuenow="0"
+            >
+          </div>
+          <span id="player-duration" class="player-time" aria-hidden="true">00:00</span>
+        </div>
+      </div>
+
+      <!-- Control de Volumen Rojo Deslizable con --value dinámico y ARIA role="slider" -->
+      <div class="player-right">
+        <button
+          type="button"
+          id="btn-player-mute"
+          class="player-ctrl-btn"
+          aria-label="Silenciar audio"
+          aria-pressed="false"
+          title="Silenciar / Activar sonido (M)"
+        >
+          <span id="icon-player-volume" aria-hidden="true">🔊</span>
+        </button>
+
+        <div class="volume-slider-wrap">
+          <input
+            type="range"
+            id="player-volume"
+            class="plyr-range volume-range"
+            role="slider"
+            aria-label="Volumen"
+            aria-valuemin="0"
+            aria-valuemax="100"
+            aria-valuenow="100"
+            aria-valuetext="100 por ciento"
+            min="0"
+            max="100"
+            step="1"
+            value="100"
+            style="--value: 100%;"
+          >
+        </div>
+
+        <button
+          type="button"
+          id="btn-player-close"
+          class="player-ctrl-btn player-close-btn"
+          aria-label="Cerrar reproductor y detener audio"
+          title="Cerrar reproductor"
+        >
+          ✕
+        </button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ========================================================================
+       MODAL DE INICIO DE SESIÓN IDÉNTICO A AUDESCAI.TECH
+       ======================================================================== -->
+  <div
+    id="auth-modal"
+    class="modal-overlay"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="auth-title"
+    hidden
+  >
+    <div class="modal-backdrop" id="auth-modal-backdrop"></div>
+    <div class="audescai-auth-panel">
+      <div class="audescai-auth-header">
+        <div class="audescai-auth-title-wrap">
+          <div class="audescai-lock-circle" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+              <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+            </svg>
+          </div>
+          <h2 id="auth-title" class="audescai-auth-title">Iniciar Sesión</h2>
         </div>
         <button
           type="button"
-          id="btn-cerrar-modal"
-          class="btn btn-ghost btn-small"
+          id="close-auth-btn"
+          class="audescai-close-btn"
           aria-label="Cerrar ventana de inicio de sesión"
         >
-          ✕ Cerrar
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
         </button>
       </div>
 
-      <p id="desc-modal-login" class="dialog-desc">
-        Reproducir películas en <strong>cineparaciegos.com</strong> es gratis y no requiere cuenta. Inicia sesión si eres creador o editor registrado en <strong>audescai.tech</strong>.
+      <form id="auth-form" class="audescai-auth-form" novalidate>
+        <div class="audescai-field">
+          <label for="auth-email" class="audescai-label">Correo Electrónico</label>
+          <input
+            id="auth-email"
+            type="email"
+            required
+            autocomplete="email"
+            class="audescai-input"
+            placeholder="usuario@correo.com"
+          >
+        </div>
+
+        <div class="audescai-field">
+          <label for="auth-password" class="audescai-label">Contraseña</label>
+          <input
+            id="auth-password"
+            type="password"
+            required
+            autocomplete="current-password"
+            class="audescai-input"
+            placeholder="••••••••"
+          >
+        </div>
+
+        <div
+          id="auth-error"
+          class="audescai-auth-error"
+          role="alert"
+          aria-live="assertive"
+          hidden
+        ></div>
+
+        <button type="submit" id="auth-submit-btn" class="audescai-submit-btn">
+          Ingresar
+        </button>
+      </form>
+
+      <div class="audescai-divider" role="separator" aria-label="o">
+        <span class="audescai-divider-line"></span>
+        <span class="audescai-divider-text">O</span>
+        <span class="audescai-divider-line"></span>
+      </div>
+
+      <button type="button" id="google-auth-btn" class="audescai-google-btn">
+        <svg class="google-svg" viewBox="0 0 24 24" aria-hidden="true">
+          <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
+          <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
+          <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z" />
+          <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z" />
+        </svg>
+        <span>Continuar con Google</span>
+      </button>
+
+      <div class="audescai-toggle-wrap">
+        <button type="button" id="auth-toggle-btn" class="audescai-toggle-btn">
+          ¿No tienes cuenta? Regístrate aquí
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal de Verificación de Correo (Idéntico a audescai.tech) -->
+  <div
+    id="verify-email-modal"
+    class="modal-overlay"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="verify-title"
+    hidden
+  >
+    <div class="modal-backdrop" id="verify-modal-backdrop"></div>
+    <div class="audescai-auth-panel audescai-verify-panel">
+      <div class="audescai-mail-pulse" aria-hidden="true">✉</div>
+      <h2 id="verify-title" class="audescai-verify-heading">Revisa tu correo</h2>
+      <p class="audescai-verify-text">Hemos enviado un enlace de confirmación a:</p>
+      <div id="verify-user-email" class="audescai-email-pill">usuario@correo.com</div>
+      <p class="audescai-verify-hint">
+        Haz clic en el enlace del correo para activar tu cuenta. Si no lo ves, revisa tu carpeta de <strong>Spam</strong> o <strong>Correo no deseado</strong>.
       </p>
 
-      <div id="estado-auth" class="auth-feedback" role="alert" aria-live="assertive" hidden></div>
+      <div id="verify-modal-msg" class="audescai-verify-msg" role="status" aria-live="polite" hidden></div>
 
-      <div class="auth-google-block">
-        <button type="button" id="btn-google-login" class="btn btn-ghost btn-full">
-          Continuar con Google
+      <div class="audescai-verify-actions">
+        <button type="button" id="check-verified-btn" class="audescai-submit-btn">
+          ✓ Ya verifiqué mi cuenta
+        </button>
+        <button type="button" id="resend-verify-btn" class="audescai-google-btn">
+          <span id="resend-btn-text">Reenviar correo</span>
         </button>
       </div>
 
-      <div class="auth-divider" role="separator" aria-label="O iniciar sesión con correo electrónico">
-        <span>o con tu correo electrónico</span>
+      <button type="button" id="close-verify-modal-btn" class="audescai-link-muted">
+        Cerrar sesión / Iniciar con otra cuenta
+      </button>
+    </div>
+  </div>
+
+  <!-- ========================================================================
+       MODAL DE ADMINISTRADOR: SUBIR / EDITAR PELÍCULA EN CATALOGO_PELICULAS
+       ======================================================================== -->
+  <div
+    id="admin-upload-modal"
+    class="modal-overlay"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="admin-modal-title"
+    hidden
+  >
+    <div class="modal-backdrop" id="admin-modal-backdrop"></div>
+    <div class="admin-modal-panel">
+      <div class="audescai-auth-header">
+        <div class="audescai-auth-title-wrap">
+          <div class="audescai-lock-circle" aria-hidden="true">🎬</div>
+          <h2 id="admin-modal-title" class="audescai-auth-title">Subir película al catálogo</h2>
+        </div>
+        <button
+          type="button"
+          id="close-admin-modal-btn"
+          class="audescai-close-btn"
+          aria-label="Cerrar panel de subida de película"
+        >
+          ✕
+        </button>
       </div>
 
-      <form id="form-login" class="auth-form" novalidate>
-        <div class="form-group">
-          <label for="login-email" class="form-label">Correo electrónico</label>
-          <input
-            type="email"
-            id="login-email"
-            name="email"
-            class="form-input"
-            placeholder="tu@correo.com"
-            autocomplete="email"
+      <form id="admin-movie-form" class="admin-form" novalidate>
+        <input type="hidden" id="movie-doc-id" value="">
+
+        <div class="admin-grid-2">
+          <div class="audescai-field">
+            <label for="movie-titulo" class="audescai-label">Título de la obra *</label>
+            <input
+              type="text"
+              id="movie-titulo"
+              class="audescai-input"
+              placeholder="Ej: El laberinto del silencio"
+              required
+            >
+          </div>
+
+          <div class="audescai-field">
+            <label for="movie-genero" class="audescai-label">Género *</label>
+            <input
+              type="text"
+              id="movie-genero"
+              list="sugerencias-genero"
+              class="audescai-input"
+              placeholder="Ej: Drama, Acción, Cortometraje..."
+              required
+            >
+            <datalist id="sugerencias-genero">
+              <option value="Acción"></option>
+              <option value="Drama"></option>
+              <option value="Comedia"></option>
+              <option value="Ciencia Ficción"></option>
+              <option value="Suspenso"></option>
+              <option value="Terror"></option>
+              <option value="Documental"></option>
+              <option value="Animación"></option>
+              <option value="Romance"></option>
+              <option value="Cortometraje"></option>
+            </datalist>
+          </div>
+        </div>
+
+        <div class="admin-grid-2">
+          <div class="audescai-field">
+            <label for="movie-duracion" class="audescai-label">Duración *</label>
+            <input
+              type="text"
+              id="movie-duracion"
+              class="audescai-input"
+              placeholder="Se detecta del MP3 o ej: 1 h 42 min"
+              required
+            >
+          </div>
+
+          <div class="audescai-field admin-checkbox-wrap">
+            <label class="checkbox-label" for="movie-publicada">
+              <input type="checkbox" id="movie-publicada" checked>
+              <span>Publicada inmediatamente en cineparaciegos.com</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="audescai-field">
+          <label for="movie-sinopsis" class="audescai-label">Sinopsis accesible *</label>
+          <textarea
+            id="movie-sinopsis"
+            rows="3"
+            class="audescai-input audescai-textarea"
+            placeholder="Describe brevemente la trama de la película o cortometraje..."
             required
+          ></textarea>
+        </div>
+
+        <!-- Portada WebP: Subir imagen (conversión automática a WebP) o pegar URL -->
+        <div class="admin-upload-box">
+          <div class="admin-upload-header">
+            <label for="movie-portada-file" class="audescai-label">Portada (WebP) *</label>
+            <span class="upload-helper-tag">Convierte JPG/PNG a WebP automáticamente</span>
+          </div>
+          <input
+            type="file"
+            id="movie-portada-file"
+            accept="image/webp,image/jpeg,image/png,image/avif"
+            class="file-input"
+          >
+          <label for="movie-portada-url" class="sr-only">O pega la URL directa de la portada WebP</label>
+          <input
+            type="url"
+            id="movie-portada-url"
+            class="audescai-input"
+            placeholder="O pega URL directa: https://.../portada.webp"
           >
         </div>
 
-        <div class="form-group">
-          <label for="login-password" class="form-label">Contraseña</label>
+        <!-- Audio MP3: Subir archivo MP3 o pegar URL de api.audescai.tech -->
+        <div class="admin-upload-box">
+          <div class="admin-upload-header">
+            <label for="movie-audio-file" class="audescai-label">Audio Audiodescrito (.MP3) *</label>
+            <span class="upload-helper-tag">Firebase Storage o URL de api.audescai.tech</span>
+          </div>
           <input
-            type="password"
-            id="login-password"
-            name="password"
-            class="form-input"
-            placeholder="••••••••"
-            autocomplete="current-password"
-            required
+            type="file"
+            id="movie-audio-file"
+            accept="audio/mpeg,audio/mp3,.mp3"
+            class="file-input"
+          >
+          <label for="movie-audio-url" class="sr-only">O pega la URL directa del archivo MP3</label>
+          <input
+            type="url"
+            id="movie-audio-url"
+            class="audescai-input"
+            placeholder="O pega URL directa: https://api.audescai.tech/.../audio.mp3"
           >
         </div>
 
-        <div class="dialog-actions">
-          <button type="submit" id="btn-submit-login" class="btn btn-primary btn-full">
-            Entrar con mi cuenta
+        <!-- Barra de progreso de subida -->
+        <div id="admin-upload-progress-wrap" class="upload-progress-wrap" hidden>
+          <div class="upload-progress-labels">
+            <span id="admin-upload-status">Subiendo archivos...</span>
+            <span id="admin-upload-percent">0%</span>
+          </div>
+          <div class="upload-progress-bar">
+            <div id="admin-upload-fill" class="upload-progress-fill" style="width: 0%;"></div>
+          </div>
+        </div>
+
+        <div id="admin-form-feedback" class="audescai-auth-error" role="alert" aria-live="assertive" hidden></div>
+
+        <div class="admin-modal-actions">
+          <button type="button" id="cancel-admin-modal-btn" class="btn btn-ghost">
+            Cancelar
+          </button>
+          <button type="submit" id="submit-admin-movie-btn" class="audescai-submit-btn admin-save-btn">
+            Publicar en CineParaCiegos
           </button>
         </div>
       </form>
     </div>
-  </dialog>
+  </div>
 
   <script type="module" src="app.js"></script>
 </body>

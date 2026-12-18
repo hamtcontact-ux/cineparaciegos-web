@@ -1,0 +1,23 @@
+name: Deploy a Coolify (cineparaciegos.com)
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Disparar webhook de deploy en Coolify
+        env:
+          WEB_CINEPARACIEGOS: ${{ secrets.WEB_CINEPARACIEGOS }}
+          COOLIFY_TOKEN: ${{ secrets.COOLIFY_TOKEN }}
+        run: |
+          if [ -z "$WEB_CINEPARACIEGOS" ] || [ -z "$COOLIFY_TOKEN" ]; then
+            echo "::error::Faltan los secrets WEB_CINEPARACIEGOS y/o COOLIFY_TOKEN en Settings > Secrets and variables > Actions."
+            exit 1
+          fi
+          curl -sS --fail-with-body -X GET "$WEB_CINEPARACIEGOS" \
+            -H "Authorization: Bearer $COOLIFY_TOKEN"

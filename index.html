@@ -128,6 +128,75 @@
       Cargando catálogo público de CineParaCiegos...
     </div>
 
+    <!-- ======================================================================
+         SALA DE STREAMING MULTIMEDIA (VIDEO MP4 O AUDIO MP3) + FICHA COMPLETA ABAJO
+         ====================================================================== -->
+    <section
+      id="sala-streaming"
+      class="cinema-stage-section"
+      aria-labelledby="cinema-info-titulo"
+      hidden
+    >
+      <div class="container">
+        <div class="cinema-stage-card">
+          <!-- Cabecera rápida de la sala -->
+          <div class="cinema-stage-topbar">
+            <span id="cinema-format-pill" class="badge-ad">🎬 Reproduciendo</span>
+            <button
+              type="button"
+              id="btn-cerrar-sala"
+              class="btn btn-ghost cinema-close-btn"
+              aria-label="Cerrar reproductor principal y volver al catálogo"
+            >
+              ✕ Cerrar reproductor
+            </button>
+          </div>
+
+          <!-- Visor 16:9: muestra <video> si es .MP4 o escenario visual accesible con portada si es Audio .MP3 -->
+          <div class="cinema-viewport" id="cinema-viewport">
+            <video
+              id="cinema-video-element"
+              class="cinema-video"
+              controls
+              playsinline
+              preload="metadata"
+              hidden
+            ></video>
+
+            <div id="cinema-audio-stage" class="cinema-audio-stage" hidden>
+              <img
+                id="cinema-audio-poster"
+                class="cinema-audio-poster"
+                src=""
+                alt=""
+              >
+              <div class="cinema-audio-overlay">
+                <span class="cinema-audio-tag">🎧 STREAMING DE AUDIO AUDIODESCRITO</span>
+                <p class="cinema-audio-hint">
+                  Usa los controles inferiores o presiona <strong>Espacio</strong> para pausar/reproducir y las <strong>Flechas Izquierda / Derecha</strong> para retroceder o adelantar 15 segundos.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <!-- PARTE INFERIOR DEL REPRODUCTOR: TODA LA INFORMACIÓN DEL FORMULARIO (INCLUIDA DURACIÓN) -->
+          <div class="cinema-meta-below" id="ficha-reproduccion-inferior" aria-live="polite">
+            <div class="cinema-meta-header">
+              <h2 id="cinema-info-titulo" class="cinema-info-title">Título de la obra</h2>
+              <div class="cinema-meta-badges">
+                <span id="cinema-info-genero" class="badge-genre">Género</span>
+                <span id="cinema-info-duracion" class="badge-duration">Duración</span>
+                <span id="cinema-info-tipo" class="badge-ad">Audiodescrita</span>
+              </div>
+            </div>
+
+            <p id="cinema-info-sinopsis" class="cinema-info-synopsis"></p>
+            <p id="cinema-info-creador" class="cinema-info-creator" hidden></p>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <!-- Hero Banner Destacado (Película más reciente o destacada) -->
     <section
       id="hero-section"
@@ -536,6 +605,7 @@
 
       <form id="admin-movie-form" class="admin-form" novalidate>
         <input type="hidden" id="movie-doc-id" value="">
+        <input type="hidden" id="movie-duracion" value="">
 
         <div class="admin-grid-2">
           <div class="audescai-field">
@@ -574,26 +644,6 @@
           </div>
         </div>
 
-        <div class="admin-grid-2">
-          <div class="audescai-field">
-            <label for="movie-duracion" class="audescai-label">Duración *</label>
-            <input
-              type="text"
-              id="movie-duracion"
-              class="audescai-input"
-              placeholder="Se detecta del MP3 o ej: 1 h 42 min"
-              required
-            >
-          </div>
-
-          <div class="audescai-field admin-checkbox-wrap">
-            <label class="checkbox-label" for="movie-publicada">
-              <input type="checkbox" id="movie-publicada" checked>
-              <span>Publicada inmediatamente en cineparaciegos.com</span>
-            </label>
-          </div>
-        </div>
-
         <div class="audescai-field">
           <label for="movie-sinopsis" class="audescai-label">Sinopsis accesible *</label>
           <textarea
@@ -605,7 +655,7 @@
           ></textarea>
         </div>
 
-        <!-- Portada WebP: Subir imagen (conversión automática a WebP) o pegar URL -->
+        <!-- Portada WebP: Subir imagen (conversión automática a WebP en /app/catalogo) o pegar URL -->
         <div class="admin-upload-box">
           <div class="admin-upload-header">
             <label for="movie-portada-file" class="audescai-label">Portada (WebP) *</label>
@@ -622,20 +672,20 @@
             type="url"
             id="movie-portada-url"
             class="audescai-input"
-            placeholder="O pega URL directa: https://.../portada.webp"
+            placeholder="O pega la URL directa de la portada WebP"
           >
         </div>
 
-        <!-- Audio MP3: Subir archivo MP3 o pegar URL de api.audescai.tech -->
+        <!-- Audio / Video Audiodescrito (.MP3 .wav .mp4 exclusivo Admin): guardado directo en /app/catalogo del VPS -->
         <div class="admin-upload-box">
           <div class="admin-upload-header">
-            <label for="movie-audio-file" class="audescai-label">Audio Audiodescrito (.MP3) *</label>
-            <span class="upload-helper-tag">Firebase Storage o URL de api.audescai.tech</span>
+            <label for="movie-audio-file" class="audescai-label">Audio Audiodescrito (.MP3 .wav .mp4) *</label>
+            <span id="admin-detected-duration-pill" class="upload-helper-tag">Autodetección de duración · VPS /app/catalogo</span>
           </div>
           <input
             type="file"
             id="movie-audio-file"
-            accept="audio/mpeg,audio/mp3,.mp3"
+            accept=".mp3,.wav,.mp4,audio/mpeg,audio/mp3,audio/wav,video/mp4"
             class="file-input"
           >
           <label for="movie-audio-url" class="sr-only">O pega la URL directa del archivo MP3</label>
@@ -643,14 +693,16 @@
             type="url"
             id="movie-audio-url"
             class="audescai-input"
-            placeholder="O pega URL directa: https://api.audescai.tech/.../audio.mp3"
+            placeholder="O pega la URL directa del archivo MP3 / MP4"
           >
         </div>
 
-        <!-- Barra de progreso de subida -->
+        <input type="checkbox" id="movie-publicada" checked hidden>
+
+        <!-- Barra de progreso de subida al VPS -->
         <div id="admin-upload-progress-wrap" class="upload-progress-wrap" hidden>
           <div class="upload-progress-labels">
-            <span id="admin-upload-status">Subiendo archivos...</span>
+            <span id="admin-upload-status">Subiendo al volumen /app/catalogo del VPS...</span>
             <span id="admin-upload-percent">0%</span>
           </div>
           <div class="upload-progress-bar">
@@ -665,7 +717,7 @@
             Cancelar
           </button>
           <button type="submit" id="submit-admin-movie-btn" class="audescai-submit-btn admin-save-btn">
-            Publicar en CineParaCiegos
+            Publicar en CineParaCiegos.com
           </button>
         </div>
       </form>

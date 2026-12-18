@@ -23,12 +23,6 @@ import {
   signInWithPopup,
   signOut
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import {
-  getStorage,
-  ref as storageRef,
-  uploadBytesResumable,
-  getDownloadURL
-} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-storage.js";
 
 /* ==========================================================================
    1. CONFIGURACIÓN FIREBASE (Proyecto audescai-tech · App 2 CineParaCiegos Web)
@@ -46,11 +40,11 @@ const firebaseConfig = {
 };
 
 const SUPERADMIN_EMAIL = "editor.online.latam@gmail.com";
+const VPS_API_BASE = "https://api.audescai.tech";
 
 const app = initializeApp(firebaseConfig);
 const db = getFirestore(app);
 const auth = getAuth(app);
-const storage = getStorage(app);
 auth.languageCode = "es";
 
 /* ==========================================================================
@@ -94,6 +88,20 @@ const contenedorError = document.getElementById("contenedor-error");
 const mensajeErrorCatalogo = document.getElementById("mensaje-error-catalogo");
 const btnReintentar = document.getElementById("btn-reintentar");
 const contenedorFilas = document.getElementById("contenedor-filas");
+
+// Sala de Streaming Multimedia (Video MP4 o Audio MP3 + Info debajo)
+const salaStreaming = document.getElementById("sala-streaming");
+const cinemaVideoEl = document.getElementById("cinema-video-element");
+const cinemaAudioStage = document.getElementById("cinema-audio-stage");
+const cinemaAudioPoster = document.getElementById("cinema-audio-poster");
+const cinemaFormatPill = document.getElementById("cinema-format-pill");
+const btnCerrarSala = document.getElementById("btn-cerrar-sala");
+const cinemaInfoTitulo = document.getElementById("cinema-info-titulo");
+const cinemaInfoGenero = document.getElementById("cinema-info-genero");
+const cinemaInfoDuracion = document.getElementById("cinema-info-duracion");
+const cinemaInfoTipo = document.getElementById("cinema-info-tipo");
+const cinemaInfoSinopsis = document.getElementById("cinema-info-sinopsis");
+const cinemaInfoCreador = document.getElementById("cinema-info-creador");
 
 // Reproductor Fijo Inferior (Plyr / PelisMaster)
 const skipToPlayerLink = document.getElementById("skip-to-player");
@@ -160,6 +168,7 @@ const uploadPercentText = document.getElementById("admin-upload-percent");
 const uploadFillBar = document.getElementById("admin-upload-fill");
 const adminFormFeedback = document.getElementById("admin-form-feedback");
 const submitAdminMovieBtn = document.getElementById("submit-admin-movie-btn");
+const adminDetectedDurationPill = document.getElementById("admin-detected-duration-pill");
 
 // Estado en memoria
 let peliculasPublicadas = [];
@@ -228,18 +237,22 @@ function formatearSegundosLegible(segundos) {
 
 function formatearDuracionHumana(segundos) {
   if (!Number.isFinite(segundos) || segundos <= 0) return "";
-  const totalMin = Math.max(1, Math.round(segundos / 60));
-  const h = Math.floor(totalMin / 60);
-  const m = totalMin % 60;
+  const total = Math.round(segundos);
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
   if (h > 0) {
     return m > 0 ? `${h} h ${m} min` : `${h} h`;
   }
-  return `${totalMin} min`;
+  if (m > 0) {
+    return m < 10 && s > 0 ? `${m} min ${String(s).padStart(2, "0")} s` : `${m} min`;
+  }
+  return `${Math.max(1, s)} s`;
 }
 
 function formatearDuracionCampo(valor) {
   if (valor === undefined || valor === null || valor === "") {
-    return "Audio AD";
+    return "Duración automática";
   }
   if (typeof valor === "number" && Number.isFinite(valor)) {
     return formatearDuracionHumana(valor) || `${Math.round(valor)} s`;
@@ -267,13 +280,25 @@ function mapearDocumentoPelicula(docSnap) {
     d.sinopsis || d.descripcion || "Sin sinopsis registrada."
   ).trim();
   const genero = String(d.genero || d.categoria || "General").trim();
-  const duracion = formatearDuracionCampo(d.duracion);
+  const durSeg = Number(d.duracion_segundos || 0);
+  const duracion = formatearDuracionCampo(
+    d.duracion || (durSeg > 0 ? formatearDuracionHumana(durSeg) : "")
+  );
   const portada_url = String(
-    d.portada_url || d.portada_webp || d.portada || ""
+    d.portada_url || d.portada_webp || d.portada || d.portada_preview_url || ""
   ).trim();
-  const audio_url = String(
+  const rawVideoUrl = String(d.video_url || d.video_mp4 || "").trim();
+  const rawAudioUrl = String(
     d.audio_url || d.audio_mp3 || d.mp3_url || ""
   ).trim();
+
+  const audioIsMp4 = rawAudioUrl.split("?")[0].toLowerCase().endsWith(".mp4");
+  const esVideo =
+    Boolean(rawVideoUrl) || audioIsMp4 || String(d.tipo_medio || "").toLowerCase() === "video";
+  const video_url = esVideo ? (rawVideoUrl || rawAudioUrl) : "";
+  const audio_url = audioIsMp4 ? "" : rawAudioUrl;
+  const media_url = esVideo ? video_url : audio_url;
+
   const fechaMillis = obtenerMillisFecha(
     d.fecha_publicacion || d.createdAt || d.updatedAt
   );
@@ -284,8 +309,15 @@ function mapearDocumentoPelicula(docSnap) {
     sinopsis,
     genero,
     duracion,
+    duracion_segundos: durSeg,
     portada_url,
     audio_url,
+    video_url,
+    media_url,
+    esVideo,
+    tipo_medio: esVideo ? "video" : "audio",
+    uid_creador: String(d.uid_creador || "").trim(),
+    email_creador: String(d.email_creador || "").trim(),
     publicada: Boolean(d.publicada),
     fechaMillis,
     busquedaIndex: normalizarBusqueda(`${titulo} ${genero}`)
@@ -433,9 +465,13 @@ function renderizarHero(pelicula) {
   heroTitulo.textContent = pelicula.titulo;
   heroSinopsis.textContent = pelicula.sinopsis;
 
+  const ctaHeroTxt = pelicula.esVideo ? "Ver ahora" : "Escuchar ahora";
+  const heroSpan = btnHeroPlay.querySelector("span:last-child");
+  if (heroSpan) heroSpan.textContent = ctaHeroTxt;
+
   btnHeroPlay.setAttribute(
     "aria-label",
-    `Escuchar ahora ${pelicula.titulo}, género ${pelicula.genero}, duración ${pelicula.duracion}`
+    `${ctaHeroTxt} ${pelicula.titulo}, género ${pelicula.genero}, duración ${pelicula.duracion}`
   );
   btnHeroEdit.hidden = !esAdminActual;
   heroSection.hidden = false;
@@ -504,8 +540,13 @@ function crearTarjetaPelicula(pelicula, sufijoSeccion = "grid") {
 
   const badgeDuracion = document.createElement("span");
   badgeDuracion.className = "card-badge-duration";
+  badgeDuracion.dataset.durBadgeId = pelicula.id;
   badgeDuracion.innerHTML = `<span class="sr-only">Duración: </span>`;
-  badgeDuracion.appendChild(document.createTextNode(pelicula.duracion));
+  badgeDuracion.appendChild(
+    document.createTextNode(
+      `${pelicula.esVideo ? "🎬 " : "🎧 "}${pelicula.duracion}`
+    )
+  );
 
   posterWrap.appendChild(badgeGenero);
   posterWrap.appendChild(badgeDuracion);
@@ -529,12 +570,14 @@ function crearTarjetaPelicula(pelicula, sufijoSeccion = "grid") {
   const btnPlay = document.createElement("button");
   btnPlay.type = "button";
   btnPlay.className = "btn-card-play";
-  const enPausa = audioEl.paused;
+  const activeMedia = obtenerElementoMultimediaActivo();
+  const enPausa = activeMedia ? activeMedia.paused : true;
+  const playActionWord = pelicula.esVideo ? "Ver" : "Escuchar";
   btnPlay.textContent =
-    estaSonando && !enPausa ? "❚❚ Pausar" : "▶ Escuchar";
+    estaSonando && !enPausa ? "❚❚ Pausar" : `▶ ${playActionWord}`;
   btnPlay.setAttribute(
     "aria-label",
-    `${estaSonando && !enPausa ? "Pausar" : "Escuchar"} ${pelicula.titulo} (${pelicula.genero}, ${pelicula.duracion})`
+    `${estaSonando && !enPausa ? "Pausar" : playActionWord} ${pelicula.titulo} (${pelicula.genero}, ${pelicula.duracion})`
   );
 
   btnPlay.addEventListener("click", () => {
@@ -714,6 +757,7 @@ function renderizarVista() {
 }
 
 function sincronizarTarjetasEnReproduccion() {
+  const activeMedia = obtenerElementoMultimediaActivo();
   const tarjetas = contenedorFilas.querySelectorAll(".movie-card");
   tarjetas.forEach((card) => {
     const id = card.dataset.movieId;
@@ -723,11 +767,12 @@ function sincronizarTarjetasEnReproduccion() {
     const btn = card.querySelector(".btn-card-play");
     const peli = peliculasPublicadas.find((p) => p.id === id);
     if (btn && peli) {
-      const reproduciendoAhora = activa && !audioEl.paused;
-      btn.textContent = reproduciendoAhora ? "❚❚ Pausar" : "▶ Escuchar";
+      const reproduciendoAhora = activa && activeMedia && !activeMedia.paused;
+      const word = peli.esVideo ? "Ver" : "Escuchar";
+      btn.textContent = reproduciendoAhora ? "❚❚ Pausar" : `▶ ${word}`;
       btn.setAttribute(
         "aria-label",
-        `${reproduciendoAhora ? "Pausar" : "Escuchar"} ${peli.titulo} (${peli.genero}, ${peli.duracion})`
+        `${reproduciendoAhora ? "Pausar" : word} ${peli.titulo} (${peli.genero}, ${peli.duracion})`
       );
     }
   });
@@ -759,8 +804,15 @@ btnResetFiltros.addEventListener("click", () => {
 btnReintentar.addEventListener("click", cargarCatalogo);
 
 /* ==========================================================================
-   6. REPRODUCTOR DE AUDIO FIJO INFERIOR ESTILO PLYR / PELISMASTER
+   6. REPRODUCTOR MULTIMEDIA (VIDEO MP4 O AUDIO MP3) + FICHA INFERIOR COMPLETA
    ========================================================================== */
+
+function obtenerElementoMultimediaActivo() {
+  if (peliculaReproduciendo && peliculaReproduciendo.esVideo && cinemaVideoEl) {
+    return cinemaVideoEl;
+  }
+  return audioEl;
+}
 
 function aplicarVolumenUI(porcentaje, silenciado = false) {
   const valor = silenciado ? 0 : Math.max(0, Math.min(100, Math.round(porcentaje)));
@@ -788,37 +840,120 @@ function aplicarVolumenUI(porcentaje, silenciado = false) {
 }
 
 function actualizarBotonPlayUI() {
-  const pausado = audioEl.paused;
+  const media = obtenerElementoMultimediaActivo();
+  const pausado = media ? media.paused : true;
   iconPlayerToggle.textContent = pausado ? "▶" : "❚❚";
   btnPlayerToggle.setAttribute(
     "aria-label",
     pausado
-      ? `Reproducir ${peliculaReproduciendo ? peliculaReproduciendo.titulo : "audio"}`
-      : `Pausar ${peliculaReproduciendo ? peliculaReproduciendo.titulo : "audio"}`
+      ? `Reproducir ${peliculaReproduciendo ? peliculaReproduciendo.titulo : "obra"}`
+      : `Pausar ${peliculaReproduciendo ? peliculaReproduciendo.titulo : "obra"}`
   );
   sincronizarTarjetasEnReproduccion();
 }
 
+function detenerTodoMultimedia() {
+  try {
+    audioEl.pause();
+    audioEl.removeAttribute("src");
+    audioEl.load();
+  } catch (_) {}
+  if (cinemaVideoEl) {
+    try {
+      cinemaVideoEl.pause();
+      cinemaVideoEl.removeAttribute("src");
+      cinemaVideoEl.load();
+    } catch (_) {}
+  }
+}
+
+function poblarFichaInferiorSala(pelicula) {
+  if (!salaStreaming || !pelicula) return;
+  if (cinemaInfoTitulo) cinemaInfoTitulo.textContent = pelicula.titulo;
+  if (cinemaInfoGenero) cinemaInfoGenero.textContent = `Género: ${pelicula.genero}`;
+  if (cinemaInfoDuracion) cinemaInfoDuracion.textContent = `⏱ Duración: ${pelicula.duracion}`;
+  if (cinemaInfoTipo) {
+    cinemaInfoTipo.textContent = pelicula.esVideo
+      ? "🎬 Video Audiodescrito (.MP4)"
+      : "🎧 Audio Audiodescrito (.MP3)";
+  }
+  if (cinemaFormatPill) {
+    cinemaFormatPill.textContent = pelicula.esVideo
+      ? "🎬 Reproduciendo Película en Video Audiodescrito"
+      : "🎧 Reproduciendo Película en Audio Audiodescrito";
+  }
+  if (cinemaInfoSinopsis) cinemaInfoSinopsis.textContent = pelicula.sinopsis;
+  if (cinemaInfoCreador) {
+    if (
+      pelicula.email_creador &&
+      pelicula.email_creador.toLowerCase() !== SUPERADMIN_EMAIL.toLowerCase()
+    ) {
+      cinemaInfoCreador.textContent = `Aporte de Colaborador: ${pelicula.email_creador}`;
+      cinemaInfoCreador.hidden = false;
+    } else {
+      cinemaInfoCreador.hidden = true;
+    }
+  }
+}
+
 function seleccionarYReproducirPelicula(pelicula) {
-  if (!pelicula || !pelicula.audio_url) {
-    estadoCatalogo.textContent = `El archivo de audio MP3 de "${
+  if (!pelicula || !pelicula.media_url) {
+    estadoCatalogo.textContent = `El archivo multimedia de "${
       pelicula ? pelicula.titulo : "esta obra"
     }" no está disponible.`;
     return;
   }
 
-  // Si ya es la película activa, alternar Play / Pausa
+  // Si ya es la obra activa, alternar Play / Pausa y enfocar sala
   if (peliculaReproduciendo && peliculaReproduciendo.id === pelicula.id) {
+    if (salaStreaming && salaStreaming.hidden) {
+      salaStreaming.hidden = false;
+      salaStreaming.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
     alternarPlayPausa();
     return;
   }
 
+  detenerTodoMultimedia();
   peliculaReproduciendo = pelicula;
+
+  // Mostrar Sala de Streaming principal + Ficha completa debajo + Barra inferior accesible
+  poblarFichaInferiorSala(pelicula);
+  if (salaStreaming) {
+    salaStreaming.hidden = false;
+  }
+
+  const urlPortada = pelicula.portada_url || PLACEHOLDER_SVG;
+  if (pelicula.esVideo && cinemaVideoEl) {
+    if (cinemaAudioStage) cinemaAudioStage.hidden = true;
+    cinemaVideoEl.hidden = false;
+    cinemaVideoEl.poster = urlPortada;
+    cinemaVideoEl.src = pelicula.media_url;
+    cinemaVideoEl.volume = (parseInt(playerVolume.value, 10) || 100) / 100;
+    cinemaVideoEl.muted = audioEl.muted;
+    cinemaVideoEl.load();
+  } else {
+    if (cinemaVideoEl) cinemaVideoEl.hidden = true;
+    if (cinemaAudioStage) {
+      cinemaAudioStage.hidden = false;
+      if (cinemaAudioPoster) {
+        cinemaAudioPoster.src = urlPortada;
+        cinemaAudioPoster.alt = `Portada de ${pelicula.titulo}`;
+        cinemaAudioPoster.onerror = () => {
+          cinemaAudioPoster.onerror = null;
+          cinemaAudioPoster.src = PLACEHOLDER_SVG;
+        };
+      }
+    }
+    audioEl.src = pelicula.media_url;
+    audioEl.load();
+  }
+
   reproductorFijo.hidden = false;
   skipToPlayerLink.hidden = false;
   document.body.classList.add("has-active-player");
 
-  playerCover.src = pelicula.portada_url || PLACEHOLDER_SVG;
+  playerCover.src = urlPortada;
   playerCover.alt = `Miniatura de ${pelicula.titulo}`;
   playerCover.onerror = () => {
     playerCover.onerror = null;
@@ -826,7 +961,7 @@ function seleccionarYReproducirPelicula(pelicula) {
   };
 
   playerTitle.textContent = pelicula.titulo;
-  playerSubtitle.textContent = `${pelicula.genero} · ${pelicula.duracion}`;
+  playerSubtitle.textContent = `${pelicula.esVideo ? "Video MP4" : "Audio MP3"} · ${pelicula.genero} · ${pelicula.duracion}`;
 
   playerCurrentTime.textContent = "00:00";
   playerDuration.textContent = "00:00";
@@ -834,90 +969,141 @@ function seleccionarYReproducirPelicula(pelicula) {
   playerProgress.style.setProperty("--progress", "0%");
   playerProgress.setAttribute("aria-valuenow", "0");
 
-  audioEl.src = pelicula.audio_url;
-  audioEl.load();
-  audioEl
+  if (salaStreaming) {
+    salaStreaming.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  const activeMedia = obtenerElementoMultimediaActivo();
+  activeMedia
     .play()
     .then(() => {
       actualizarBotonPlayUI();
-      estadoCatalogo.textContent = `Reproduciendo ahora: ${pelicula.titulo}. Usa la barra espaciadora para pausar o las flechas para retroceder y adelantar 15 segundos.`;
+      estadoCatalogo.textContent = `Reproduciendo ahora: ${pelicula.titulo} (${pelicula.genero}, ${pelicula.duracion}). Debajo del reproductor tienes toda la información y sinopsis accesible.`;
     })
     .catch((err) => {
-      console.error("Error al iniciar reproducción MP3:", err);
+      console.error("Error al iniciar reproducción:", err);
       actualizarBotonPlayUI();
-      estadoCatalogo.textContent = `Película cargada en el reproductor inferior: ${pelicula.titulo}. Pulsa Reproducir para escuchar.`;
+      estadoCatalogo.textContent = `Obra cargada en la sala de reproducción: ${pelicula.titulo}. Pulsa Reproducir.`;
     });
 }
 
 function alternarPlayPausa() {
   if (!peliculaReproduciendo) return;
-  if (audioEl.paused) {
-    audioEl.play().catch((err) => console.error("Error al reproducir:", err));
+  const media = obtenerElementoMultimediaActivo();
+  if (!media) return;
+  if (media.paused) {
+    media.play().catch((err) => console.error("Error al reproducir:", err));
   } else {
-    audioEl.pause();
+    media.pause();
   }
 }
 
 function saltarSegundos(delta) {
-  if (!peliculaReproduciendo || !Number.isFinite(audioEl.duration)) return;
+  const media = obtenerElementoMultimediaActivo();
+  if (!peliculaReproduciendo || !media || !Number.isFinite(media.duration)) return;
   const nuevoTiempo = Math.max(
     0,
-    Math.min(audioEl.duration, audioEl.currentTime + delta)
+    Math.min(media.duration, media.currentTime + delta)
   );
-  audioEl.currentTime = nuevoTiempo;
+  media.currentTime = nuevoTiempo;
 }
 
 btnPlayerToggle.addEventListener("click", alternarPlayPausa);
 btnPlayerRew.addEventListener("click", () => saltarSegundos(-15));
 btnPlayerFwd.addEventListener("click", () => saltarSegundos(15));
 
-audioEl.addEventListener("play", actualizarBotonPlayUI);
-audioEl.addEventListener("pause", actualizarBotonPlayUI);
-audioEl.addEventListener("ended", actualizarBotonPlayUI);
+function vincularEventosMultimedia(el) {
+  if (!el) return;
 
-audioEl.addEventListener("loadedmetadata", () => {
-  playerDuration.textContent = formatearSegundosReloj(audioEl.duration);
-});
+  el.addEventListener("play", () => {
+    if (el === obtenerElementoMultimediaActivo()) actualizarBotonPlayUI();
+  });
+  el.addEventListener("pause", () => {
+    if (el === obtenerElementoMultimediaActivo()) actualizarBotonPlayUI();
+  });
+  el.addEventListener("ended", () => {
+    if (el === obtenerElementoMultimediaActivo()) actualizarBotonPlayUI();
+  });
 
-audioEl.addEventListener("timeupdate", () => {
-  if (buscandoConSlider || !Number.isFinite(audioEl.duration) || audioEl.duration <= 0) {
-    return;
-  }
-  const pct = Math.min(100, Math.max(0, (audioEl.currentTime / audioEl.duration) * 100));
-  playerCurrentTime.textContent = formatearSegundosReloj(audioEl.currentTime);
-  playerDuration.textContent = formatearSegundosReloj(audioEl.duration);
-  playerProgress.value = pct.toFixed(1);
-  playerProgress.style.setProperty("--progress", `${pct.toFixed(1)}%`);
-  playerProgress.setAttribute("aria-valuenow", String(Math.round(pct)));
-  playerProgress.setAttribute(
-    "aria-valuetext",
-    `${formatearSegundosLegible(audioEl.currentTime)} de ${formatearSegundosLegible(audioEl.duration)}`
-  );
-});
+  el.addEventListener("loadedmetadata", () => {
+    if (el !== obtenerElementoMultimediaActivo()) return;
+    playerDuration.textContent = formatearSegundosReloj(el.duration);
+    if (Number.isFinite(el.duration) && el.duration > 0 && peliculaReproduciendo) {
+      const durRealHumana = formatearDuracionHumana(el.duration);
+      if (durRealHumana) {
+        peliculaReproduciendo.duracion = durRealHumana;
+        if (cinemaInfoDuracion) {
+          cinemaInfoDuracion.textContent = `⏱ Duración: ${durRealHumana}`;
+        }
+        playerSubtitle.textContent = `${peliculaReproduciendo.esVideo ? "Video MP4" : "Audio MP3"} · ${peliculaReproduciendo.genero} · ${durRealHumana}`;
+        document
+          .querySelectorAll(`[data-dur-badge-id="${peliculaReproduciendo.id}"]`)
+          .forEach((b) => {
+            b.innerHTML = `<span class="sr-only">Duración: </span>`;
+            b.appendChild(
+              document.createTextNode(
+                `${peliculaReproduciendo.esVideo ? "🎬 " : "🎧 "}${durRealHumana}`
+              )
+            );
+          });
+      }
+    }
+  });
+
+  el.addEventListener("timeupdate", () => {
+    if (
+      el !== obtenerElementoMultimediaActivo() ||
+      buscandoConSlider ||
+      !Number.isFinite(el.duration) ||
+      el.duration <= 0
+    ) {
+      return;
+    }
+    const pct = Math.min(100, Math.max(0, (el.currentTime / el.duration) * 100));
+    playerCurrentTime.textContent = formatearSegundosReloj(el.currentTime);
+    playerDuration.textContent = formatearSegundosReloj(el.duration);
+    playerProgress.value = pct.toFixed(1);
+    playerProgress.style.setProperty("--progress", `${pct.toFixed(1)}%`);
+    playerProgress.setAttribute("aria-valuenow", String(Math.round(pct)));
+    playerProgress.setAttribute(
+      "aria-valuetext",
+      `${formatearSegundosLegible(el.currentTime)} de ${formatearSegundosLegible(el.duration)}`
+    );
+  });
+}
+
+vincularEventosMultimedia(audioEl);
+vincularEventosMultimedia(cinemaVideoEl);
 
 playerProgress.addEventListener("input", () => {
   buscandoConSlider = true;
+  const media = obtenerElementoMultimediaActivo();
   const pct = parseFloat(playerProgress.value) || 0;
   playerProgress.style.setProperty("--progress", `${pct}%`);
-  if (Number.isFinite(audioEl.duration) && audioEl.duration > 0) {
-    const previewTime = (pct / 100) * audioEl.duration;
+  if (media && Number.isFinite(media.duration) && media.duration > 0) {
+    const previewTime = (pct / 100) * media.duration;
     playerCurrentTime.textContent = formatearSegundosReloj(previewTime);
   }
 });
 
 playerProgress.addEventListener("change", () => {
+  const media = obtenerElementoMultimediaActivo();
   const pct = parseFloat(playerProgress.value) || 0;
-  if (Number.isFinite(audioEl.duration) && audioEl.duration > 0) {
-    audioEl.currentTime = (pct / 100) * audioEl.duration;
+  if (media && Number.isFinite(media.duration) && media.duration > 0) {
+    media.currentTime = (pct / 100) * media.duration;
   }
   buscandoConSlider = false;
 });
 
-// Control de volumen deslizable rojo con --value dinámico
+// Control de volumen deslizable rojo sincronizado para Audio y Video
 playerVolume.addEventListener("input", () => {
   const vol = parseInt(playerVolume.value, 10) || 0;
   audioEl.muted = vol === 0;
   audioEl.volume = vol / 100;
+  if (cinemaVideoEl) {
+    cinemaVideoEl.muted = vol === 0;
+    cinemaVideoEl.volume = vol / 100;
+  }
   if (vol > 0) {
     volumenPrevioMute = vol;
   }
@@ -925,29 +1111,39 @@ playerVolume.addEventListener("input", () => {
 });
 
 btnPlayerMute.addEventListener("click", () => {
-  if (audioEl.muted || audioEl.volume === 0) {
+  const media = obtenerElementoMultimediaActivo();
+  if (!media || media.muted || media.volume === 0) {
     const restaurar = volumenPrevioMute > 0 ? volumenPrevioMute : 100;
     audioEl.muted = false;
     audioEl.volume = restaurar / 100;
+    if (cinemaVideoEl) {
+      cinemaVideoEl.muted = false;
+      cinemaVideoEl.volume = restaurar / 100;
+    }
     aplicarVolumenUI(restaurar, false);
   } else {
-    volumenPrevioMute = Math.round(audioEl.volume * 100) || 100;
+    volumenPrevioMute = Math.round(media.volume * 100) || 100;
     audioEl.muted = true;
+    if (cinemaVideoEl) cinemaVideoEl.muted = true;
     aplicarVolumenUI(0, true);
   }
 });
 
-btnPlayerClose.addEventListener("click", () => {
-  audioEl.pause();
-  audioEl.removeAttribute("src");
-  audioEl.load();
+function cerrarSalaYReproductor() {
+  detenerTodoMultimedia();
   peliculaReproduciendo = null;
+  if (salaStreaming) salaStreaming.hidden = true;
   reproductorFijo.hidden = true;
   skipToPlayerLink.hidden = true;
   document.body.classList.remove("has-active-player");
   sincronizarTarjetasEnReproduccion();
   estadoCatalogo.textContent = "Reproductor detenido y cerrado.";
-});
+}
+
+btnPlayerClose.addEventListener("click", cerrarSalaYReproductor);
+if (btnCerrarSala) {
+  btnCerrarSala.addEventListener("click", cerrarSalaYReproductor);
+}
 
 // Atajos globales de teclado accesibles (Espacio: Play/Pausa, Flechas: -15s/+15s, Escape: cierra modales)
 document.addEventListener("keydown", (e) => {
@@ -1038,7 +1234,7 @@ async function ensureUserDoc(user) {
     }
 
     const data = docSnap.data() || {};
-    return esSuperAdminEmail || data.role === "admin";
+    return esSuperAdminEmail;
   } catch (e) {
     console.warn("Aviso al verificar perfil de usuario:", e);
     return esSuperAdminEmail;
@@ -1275,8 +1471,10 @@ onAuthStateChanged(auth, async (user) => {
 });
 
 /* ==========================================================================
-   8. PANEL DE ADMINISTRADOR: SUBIR / EDITAR / ELIMINAR PELÍCULAS
+   8. PANEL DE SUPERADMINISTRADOR: SUBIDA DIRECTA AL VPS (/app/catalogo)
    ========================================================================== */
+
+let duracionDetectadaSegAdmin = 0;
 
 function abrirModalAdmin(peliculaEditar = null) {
   if (!esAdminActual) return;
@@ -1284,23 +1482,34 @@ function abrirModalAdmin(peliculaEditar = null) {
   adminFormFeedback.hidden = true;
   uploadProgressWrap.hidden = true;
   adminMovieForm.reset();
+  duracionDetectadaSegAdmin = 0;
 
   if (peliculaEditar) {
-    adminModalTitle.textContent = "Editar película publicada";
-    submitAdminMovieBtn.textContent = "Guardar cambios";
+    adminModalTitle.textContent = "Editar película del catálogo";
+    submitAdminMovieBtn.textContent = "Publicar en CineParaCiegos.com";
     inputDocId.value = peliculaEditar.id;
     inputTitulo.value = peliculaEditar.titulo;
     inputGenero.value = peliculaEditar.genero;
-    inputDuracion.value = peliculaEditar.duracion;
+    inputDuracion.value = peliculaEditar.duracion || "";
+    duracionDetectadaSegAdmin = Number(peliculaEditar.duracion_segundos || 0);
     inputSinopsis.value = peliculaEditar.sinopsis;
     inputPortadaUrl.value = peliculaEditar.portada_url;
-    inputAudioUrl.value = peliculaEditar.audio_url;
+    inputAudioUrl.value = peliculaEditar.media_url || peliculaEditar.audio_url || peliculaEditar.video_url || "";
     inputPublicada.checked = true;
+    if (adminDetectedDurationPill) {
+      adminDetectedDurationPill.textContent = peliculaEditar.duracion
+        ? `Duración: ${peliculaEditar.duracion}`
+        : "Autodetección de duración · VPS /app/catalogo";
+    }
   } else {
     adminModalTitle.textContent = "Subir película al catálogo";
-    submitAdminMovieBtn.textContent = "Publicar en CineParaCiegos";
+    submitAdminMovieBtn.textContent = "Publicar en CineParaCiegos.com";
     inputDocId.value = "";
+    inputDuracion.value = "";
     inputPublicada.checked = true;
+    if (adminDetectedDurationPill) {
+      adminDetectedDurationPill.textContent = "Autodetección de duración · VPS /app/catalogo";
+    }
   }
 
   adminUploadModal.hidden = false;
@@ -1320,208 +1529,281 @@ closeAdminModalBtn.addEventListener("click", cerrarModalAdmin);
 cancelAdminModalBtn.addEventListener("click", cerrarModalAdmin);
 adminModalBackdrop.addEventListener("click", cerrarModalAdmin);
 
-// Autodetección de duración al seleccionar un archivo MP3 local
+// Autodetección precisa de duración al seleccionar un archivo .MP3, .WAV o .MP4 local
 inputAudioFile.addEventListener("change", () => {
   const archivo = inputAudioFile.files && inputAudioFile.files[0];
   if (!archivo) return;
 
+  const esVid = archivo.name.toLowerCase().endsWith(".mp4");
   const tempUrl = URL.createObjectURL(archivo);
-  const tempAudio = new Audio();
-  tempAudio.preload = "metadata";
-  tempAudio.src = tempUrl;
-  tempAudio.addEventListener("loadedmetadata", () => {
-    const durTexto = formatearDuracionHumana(tempAudio.duration);
-    if (durTexto && !inputDuracion.value.trim()) {
-      inputDuracion.value = durTexto;
+  const probeEl = document.createElement(esVid ? "video" : "audio");
+  probeEl.preload = "metadata";
+  probeEl.src = tempUrl;
+  probeEl.addEventListener("loadedmetadata", () => {
+    if (Number.isFinite(probeEl.duration) && probeEl.duration > 0) {
+      duracionDetectadaSegAdmin = Math.round(probeEl.duration * 100) / 100;
+      const durTexto = formatearDuracionHumana(probeEl.duration);
+      if (durTexto) {
+        inputDuracion.value = durTexto;
+        if (adminDetectedDurationPill) {
+          adminDetectedDurationPill.textContent = `Duración detectada: ${durTexto}`;
+        }
+      }
     }
     URL.revokeObjectURL(tempUrl);
   });
-  tempAudio.addEventListener("error", () => {
+  probeEl.addEventListener("error", () => {
     URL.revokeObjectURL(tempUrl);
   });
 });
 
-// Conversión automática de cualquier portada (JPG/PNG) a WebP ligero en el navegador
-function convertirImagenAWebP(file) {
-  return new Promise((resolve, reject) => {
-    if (file.type === "image/webp") {
-      resolve(file);
-      return;
-    }
-    const img = new Image();
-    const objUrl = URL.createObjectURL(file);
-    img.onload = () => {
-      URL.revokeObjectURL(objUrl);
-      const maxWidth = 1280;
-      const escala = img.width > maxWidth ? maxWidth / img.width : 1;
-      const canvas = document.createElement("canvas");
-      canvas.width = Math.round(img.width * escala);
-      canvas.height = Math.round(img.height * escala);
-      const ctx = canvas.getContext("2d");
-      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-      canvas.toBlob(
-        (blob) => {
-          if (!blob) {
-            reject(new Error("No se pudo convertir la portada a WebP."));
-            return;
-          }
-          const nombreBase = file.name.replace(/\.[^.]+$/, "");
-          resolve(
-            new File([blob], `${nombreBase}.webp`, { type: "image/webp" })
-          );
-        },
-        "image/webp",
-        0.86
-      );
-    };
-    img.onerror = () => {
-      URL.revokeObjectURL(objUrl);
-      reject(new Error("El archivo de imagen seleccionado no es válido."));
-    };
-    img.src = objUrl;
-  });
-}
-
-function subirArchivoStorage(rutaDestino, archivo, metadata, onProgreso) {
-  return new Promise((resolve, reject) => {
-    const refDestino = storageRef(storage, rutaDestino);
-    const tarea = uploadBytesResumable(refDestino, archivo, metadata);
-
-    tarea.on(
-      "state_changed",
-      (snap) => {
-        if (snap.totalBytes > 0 && typeof onProgreso === "function") {
-          onProgreso((snap.bytesTransferred / snap.totalBytes) * 100);
+// Autodetección de duración cuando el Admin pega una URL directa .MP3 / .WAV / .MP4
+inputAudioUrl.addEventListener("change", () => {
+  const urlVal = inputAudioUrl.value.trim();
+  if (!urlVal || (inputAudioFile.files && inputAudioFile.files.length > 0)) return;
+  const esVid = urlVal.split("?")[0].toLowerCase().endsWith(".mp4");
+  const probeEl = document.createElement(esVid ? "video" : "audio");
+  probeEl.preload = "metadata";
+  probeEl.src = urlVal;
+  probeEl.addEventListener("loadedmetadata", () => {
+    if (Number.isFinite(probeEl.duration) && probeEl.duration > 0) {
+      duracionDetectadaSegAdmin = Math.round(probeEl.duration * 100) / 100;
+      const durTexto = formatearDuracionHumana(probeEl.duration);
+      if (durTexto) {
+        inputDuracion.value = durTexto;
+        if (adminDetectedDurationPill) {
+          adminDetectedDurationPill.textContent = `Duración detectada: ${durTexto}`;
         }
-      },
-      (err) => reject(err),
-      async () => {
-        const downloadUrl = await getDownloadURL(tarea.snapshot.ref);
-        resolve(downloadUrl);
       }
-    );
+    }
   });
+});
+
+// Subida por fragmentos (8 MB) directo a /app/catalogo en el VPS (CERO Firebase Storage)
+async function subirArchivoAlCatalogoVPS(archivo, kind, uploadId, idToken, onProgreso) {
+  const CHUNK_SIZE = 8 * 1024 * 1024;
+  const totalChunks = Math.max(1, Math.ceil(archivo.size / CHUNK_SIZE));
+  let respuestaFinal = null;
+
+  for (let idx = 0; idx < totalChunks; idx += 1) {
+    const inicio = idx * CHUNK_SIZE;
+    const fin = Math.min(archivo.size, inicio + CHUNK_SIZE);
+    const fragmento = archivo.slice(inicio, fin);
+
+    respuestaFinal = await new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open("POST", `${VPS_API_BASE}/api/admin/catalogo/upload-directo-chunk`, true);
+      xhr.setRequestHeader("Authorization", `Bearer ${idToken}`);
+
+      xhr.upload.onprogress = (ev) => {
+        if (ev.lengthComputable && typeof onProgreso === "function") {
+          const globalBytes = inicio + ev.loaded;
+          onProgreso((globalBytes / Math.max(1, archivo.size)) * 100);
+        }
+      };
+
+      xhr.onload = () => {
+        if (xhr.status >= 200 && xhr.status < 300) {
+          try {
+            resolve(JSON.parse(xhr.responseText));
+          } catch (_) {
+            reject(new Error("Respuesta inválida del servidor VPS."));
+          }
+        } else {
+          try {
+            const errJson = JSON.parse(xhr.responseText);
+            reject(new Error(errJson.message || `Error del servidor (${xhr.status})`));
+          } catch (_) {
+            reject(new Error(`Fallo al subir fragmento (${xhr.status})`));
+          }
+        }
+      };
+
+      xhr.onerror = () => reject(new Error("Error de red conectando con api.audescai.tech."));
+
+      const fd = new FormData();
+      fd.append("file", fragmento, archivo.name);
+      fd.append("upload_id", uploadId);
+      fd.append("chunk_index", String(idx));
+      fd.append("total_chunks", String(totalChunks));
+      fd.append("filename", archivo.name);
+      fd.append("kind", kind);
+      xhr.send(fd);
+    });
+  }
+
+  return respuestaFinal;
 }
 
 adminMovieForm.addEventListener("submit", async (e) => {
   e.preventDefault();
-  if (!esAdminActual) return;
+  if (!esAdminActual || !auth.currentUser) return;
 
   adminFormFeedback.hidden = true;
   const docId = inputDocId.value.trim();
   const titulo = inputTitulo.value.trim();
   const genero = inputGenero.value.trim();
-  const duracion = inputDuracion.value.trim();
+  let duracion = inputDuracion.value.trim();
   const sinopsis = inputSinopsis.value.trim();
-  const publicada = inputPublicada.checked;
 
   const archivoPortada = inputPortadaFile.files && inputPortadaFile.files[0];
-  const archivoAudio = inputAudioFile.files && inputAudioFile.files[0];
+  const archivoMedia = inputAudioFile.files && inputAudioFile.files[0];
   let portada_url = inputPortadaUrl.value.trim();
-  let audio_url = inputAudioUrl.value.trim();
+  let media_url_raw = inputAudioUrl.value.trim();
 
-  if (!titulo || !genero || !duracion || !sinopsis) {
+  if (!titulo || !genero || !sinopsis) {
     adminFormFeedback.textContent =
-      "Completa todos los campos obligatorios: título, género, duración y sinopsis.";
+      "Completa todos los campos obligatorios: Título de la obra, Género y Sinopsis accesible.";
     adminFormFeedback.hidden = false;
     return;
   }
 
-  if (!archivoPortada && !portada_url) {
+  const esArchivoMp4 = archivoMedia && archivoMedia.name.toLowerCase().endsWith(".mp4");
+  if (!archivoPortada && !portada_url && !esArchivoMp4) {
     adminFormFeedback.textContent =
-      "Selecciona una imagen de portada o pega una URL directa (.webp).";
+      "Selecciona una imagen de portada (JPG/PNG/WebP) o pega una URL directa de portada WebP.";
     adminFormFeedback.hidden = false;
     return;
   }
 
-  if (!archivoAudio && !audio_url) {
+  if (!archivoMedia && !media_url_raw) {
     adminFormFeedback.textContent =
-      "Selecciona el archivo de audio MP3 o pega su URL de api.audescai.tech.";
+      "Selecciona el archivo audiodescrito (.MP3, .WAV o .MP4) o pega su URL directa.";
     adminFormFeedback.hidden = false;
     return;
   }
 
   submitAdminMovieBtn.disabled = true;
   const slugLimpio =
-    normalizarBusqueda(titulo).replace(/[^a-z0-9]+/g, "-").slice(0, 48) ||
+    normalizarBusqueda(titulo).replace(/[^a-z0-9]+/g, "_").slice(0, 36) ||
     "pelicula";
-  const selloTiempo = Date.now();
+  const uploadBaseId = docId
+    ? docId.replace(/[^a-zA-Z0-9_-]/g, "")
+    : `cpc_${Date.now()}_${slugLimpio}`;
+
+  let audio_url = "";
+  let video_url = "";
+  let tipo_medio = "audio";
+  let duracion_segundos = duracionDetectadaSegAdmin || 0;
 
   try {
+    const idToken = await auth.currentUser.getIdToken(true);
+
     if (archivoPortada) {
       uploadProgressWrap.hidden = false;
-      uploadStatusText.textContent = "Optimizando y subiendo portada WebP...";
+      uploadStatusText.textContent = "Convirtiendo y guardando portada WebP en /app/catalogo...";
       uploadPercentText.textContent = "0%";
       uploadFillBar.style.width = "0%";
 
-      const webpFile = await convertirImagenAWebP(archivoPortada);
-      portada_url = await subirArchivoStorage(
-        `catalogo_peliculas/portadas/${selloTiempo}_${slugLimpio}.webp`,
-        webpFile,
-        { contentType: "image/webp" },
+      const covRes = await subirArchivoAlCatalogoVPS(
+        archivoPortada,
+        "portada",
+        uploadBaseId,
+        idToken,
         (pct) => {
           const r = Math.round(pct);
           uploadPercentText.textContent = `${r}%`;
           uploadFillBar.style.width = `${r}%`;
         }
       );
+      if (covRes && covRes.portada_url) {
+        portada_url = covRes.portada_url;
+      }
     }
 
-    if (archivoAudio) {
+    if (archivoMedia) {
       uploadProgressWrap.hidden = false;
-      uploadStatusText.textContent = "Subiendo pista de audiodescripción MP3...";
+      uploadStatusText.textContent = esArchivoMp4
+        ? "Subiendo y optimizando película .MP4 en /app/catalogo del VPS..."
+        : "Subiendo y procesando audio audiodescrito en /app/catalogo del VPS...";
       uploadPercentText.textContent = "0%";
       uploadFillBar.style.width = "0%";
 
-      audio_url = await subirArchivoStorage(
-        `catalogo_peliculas/audios/${selloTiempo}_${slugLimpio}.mp3`,
-        archivoAudio,
-        { contentType: "audio/mpeg" },
+      const medRes = await subirArchivoAlCatalogoVPS(
+        archivoMedia,
+        "media",
+        uploadBaseId,
+        idToken,
         (pct) => {
           const r = Math.round(pct);
           uploadPercentText.textContent = `${r}%`;
           uploadFillBar.style.width = `${r}%`;
         }
       );
+
+      if (medRes) {
+        tipo_medio = medRes.tipo_medio || (esArchivoMp4 ? "video" : "audio");
+        audio_url = medRes.audio_url || "";
+        video_url = medRes.video_url || "";
+        if (!portada_url && medRes.auto_cover_url) {
+          portada_url = medRes.auto_cover_url;
+        }
+        if (medRes.duracion_segundos > 0) {
+          duracion_segundos = medRes.duracion_segundos;
+        }
+        if (medRes.duracion) {
+          duracion = medRes.duracion;
+        }
+      }
+    } else if (media_url_raw) {
+      const esUrlMp4 = media_url_raw.split("?")[0].toLowerCase().endsWith(".mp4");
+      const peliExistente = docId
+        ? peliculasPublicadas.find((x) => x.id === docId)
+        : null;
+      if (esUrlMp4) {
+        tipo_medio = "video";
+        video_url = media_url_raw;
+        audio_url = (peliExistente && peliExistente.audio_url) || "";
+      } else {
+        tipo_medio = "audio";
+        audio_url = media_url_raw;
+        video_url = "";
+      }
+    }
+
+    if (!duracion && duracion_segundos > 0) {
+      duracion = formatearDuracionHumana(duracion_segundos);
     }
 
     uploadProgressWrap.hidden = false;
-    uploadStatusText.textContent = "Guardando ficha en Cloud Firestore...";
+    uploadStatusText.textContent = "Publicando ficha en CineParaCiegos.com...";
     uploadPercentText.textContent = "100%";
     uploadFillBar.style.width = "100%";
 
+    const targetDocId = docId || uploadBaseId;
     const payload = {
+      proyecto_id: targetDocId,
       titulo,
       sinopsis,
       genero,
-      duracion,
+      duracion: duracion || "Duración automática",
+      duracion_segundos,
+      tipo_medio,
       audio_url,
+      video_url,
       portada_url,
-      publicada,
+      publicada: true,
+      estado: "publicada",
+      email_creador: auth.currentUser.email || SUPERADMIN_EMAIL,
+      uid_creador: auth.currentUser.uid,
       updatedAt: serverTimestamp()
     };
 
-    if (docId) {
-      await updateDoc(doc(db, "catalogo_peliculas", docId), payload);
-    } else {
+    if (!docId) {
       payload.fecha_publicacion = serverTimestamp();
-      await addDoc(collection(db, "catalogo_peliculas"), payload);
     }
+
+    await setDoc(doc(db, "catalogo_peliculas", targetDocId), payload, { merge: true });
 
     cerrarModalAdmin();
     await cargarCatalogo();
     estadoCatalogo.textContent = docId
-      ? `Película "${titulo}" actualizada correctamente.`
-      : `Película "${titulo}" publicada en CineParaCiegos.`;
+      ? `Película "${titulo}" actualizada correctamente en CineParaCiegos.com.`
+      : `Película "${titulo}" publicada en CineParaCiegos.com.`;
   } catch (err) {
-    console.error("Error guardando película en catalogo_peliculas:", err);
-    if (err && err.code === "permission-denied") {
-      adminFormFeedback.textContent =
-        "Permiso denegado en Firestore: asegúrate de añadir en firestore.rules de audescai-tech la regla match /catalogo_peliculas/{docId} { allow read: if resource.data.publicada == true; allow write: if isSuperAdmin(); }.";
-    } else {
-      adminFormFeedback.textContent =
-        (err && err.message) || "Ocurrió un error al subir la película.";
-    }
+    console.error("Error guardando película en /app/catalogo:", err);
+    adminFormFeedback.textContent =
+      (err && err.message) || "Ocurrió un error al subir la película al VPS.";
     adminFormFeedback.hidden = false;
   } finally {
     submitAdminMovieBtn.disabled = false;
@@ -1529,24 +1811,55 @@ adminMovieForm.addEventListener("submit", async (e) => {
 });
 
 async function confirmarEliminarPelicula(pelicula) {
-  if (!esAdminActual || !pelicula) return;
-  const ok = window.confirm(
-    `¿Seguro que deseas eliminar "${pelicula.titulo}" del catálogo público de CineParaCiegos?`
-  );
-  if (!ok) return;
+  if (!esAdminActual || !pelicula || !auth.currentUser) return;
+  const tieneProyectoColaborador =
+    pelicula.uid_creador &&
+    pelicula.email_creador &&
+    pelicula.email_creador.toLowerCase() !== SUPERADMIN_EMAIL.toLowerCase();
+
+  const mensajeConfirm = tieneProyectoColaborador
+    ? `¿Quitar "${pelicula.titulo}" del catálogo público de CineParaCiegos.com? (Se retirará del portal público pero conservarás el proyecto del colaborador en tu panel Admin).`
+    : `¿Eliminar "${pelicula.titulo}" del catálogo público de CineParaCiegos.com y borrar sus archivos de /app/catalogo?`;
+
+  if (!window.confirm(mensajeConfirm)) return;
 
   try {
-    await deleteDoc(doc(db, "catalogo_peliculas", pelicula.id));
+    const idToken = await auth.currentUser.getIdToken(true);
+    const res = await fetch(
+      `${VPS_API_BASE}/api/admin/catalogo/${encodeURIComponent(pelicula.id)}/quitar`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${idToken}`,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          eliminar_definitivo: !tieneProyectoColaborador
+        })
+      }
+    );
+
+    if (!res.ok) {
+      // Respaldo directo en Firestore si fuese un documento antiguo con ID libre
+      if (tieneProyectoColaborador) {
+        await updateDoc(doc(db, "catalogo_peliculas", pelicula.id), {
+          publicada: false,
+          estado: "retirada",
+          updatedAt: serverTimestamp()
+        });
+      } else {
+        await deleteDoc(doc(db, "catalogo_peliculas", pelicula.id));
+      }
+    }
+
     if (peliculaReproduciendo && peliculaReproduciendo.id === pelicula.id) {
-      btnPlayerClose.click();
+      cerrarSalaYReproductor();
     }
     await cargarCatalogo();
-    estadoCatalogo.textContent = `Película "${pelicula.titulo}" eliminada del catálogo.`;
+    estadoCatalogo.textContent = `Película "${pelicula.titulo}" retirada del catálogo.`;
   } catch (err) {
-    console.error("Error eliminando película:", err);
-    window.alert(
-      "No se pudo eliminar la película. Verifica los permisos de escritura de Admin en firestore.rules."
-    );
+    console.error("Error quitando película:", err);
+    window.alert("No se pudo retirar la película: " + (err.message || err));
   }
 }
 

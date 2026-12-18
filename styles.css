@@ -1600,6 +1600,151 @@ body.has-active-player {
   background-color: var(--primary);
 }
 
+/* ==========================================================================
+   6. SALA DE STREAMING MULTIMEDIA (VIDEO MP4 / AUDIO MP3) + FICHA INFERIOR
+   ========================================================================== */
+
+.cinema-stage-section {
+  padding: 1.25rem 0 0.75rem;
+}
+
+.cinema-stage-card {
+  background: linear-gradient(180deg, #1b1b1b 0%, #121212 100%);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 1rem;
+  overflow: hidden;
+  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.8);
+}
+
+.cinema-stage-topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.85rem 1.25rem;
+  background-color: rgba(0, 0, 0, 0.55);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.cinema-close-btn {
+  min-height: 2.15rem;
+  padding: 0.35rem 0.85rem;
+  font-size: 0.82rem;
+}
+
+.cinema-viewport {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  max-height: 70vh;
+  background-color: #000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.cinema-video {
+  width: 100%;
+  height: 100%;
+  max-height: 70vh;
+  object-fit: contain;
+  background-color: #000;
+}
+
+.cinema-audio-stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem;
+  background: radial-gradient(circle at center, #251315 0%, #0b0b0b 75%);
+}
+
+.cinema-audio-poster {
+  max-height: 82%;
+  max-width: min(26rem, 86%);
+  border-radius: 0.85rem;
+  object-fit: cover;
+  box-shadow: 0 16px 45px rgba(0, 0, 0, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.cinema-audio-overlay {
+  position: absolute;
+  left: 1rem;
+  right: 1rem;
+  bottom: 1rem;
+  background: rgba(14, 14, 14, 0.88);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 0.75rem;
+  padding: 0.75rem 1rem;
+  text-align: center;
+}
+
+.cinema-audio-tag {
+  display: inline-block;
+  font-size: 0.75rem;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  color: var(--secondary);
+}
+
+.cinema-audio-hint {
+  margin: 0.25rem 0 0;
+  font-size: 0.82rem;
+  color: var(--fg-2);
+}
+
+.cinema-meta-below {
+  padding: 1.35rem 1.5rem 1.55rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.09);
+  background-color: #161616;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.cinema-meta-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.cinema-info-title {
+  margin: 0;
+  font-size: clamp(1.25rem, 2.3vw, 1.75rem);
+  font-weight: 900;
+  color: var(--fg);
+}
+
+.cinema-meta-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.cinema-info-synopsis {
+  margin: 0;
+  font-size: 0.96rem;
+  line-height: 1.65;
+  color: var(--fg-2);
+}
+
+.cinema-info-creator {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--secondary);
+  font-weight: 600;
+}
+
 /* Ajuste responsivo de padding superior cuando la navbar envuelve en móvil */
 @media (max-width: 760px) {
   :root {

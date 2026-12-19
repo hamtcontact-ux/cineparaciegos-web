@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="CineParaCiegos: catálogo de películas y cortometrajes con audiodescripción en español. Diseño accesible para lectores de pantalla y navegación por teclado.">
+  <meta name="description" content="Catálogo de películas y cortometrajes con audiodescripción en español. Accesible para lectores de pantalla y navegación por teclado.">
   <meta name="theme-color" content="#050505">
-  <title>CineParaCiegos — Películas con Audiodescripción</title>
+  <title>Catálogo con Audiodescripción</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -15,37 +15,31 @@
   <!-- Enlace de salto rápido accesible para lectores de pantalla y teclado -->
   <a class="skip-link" href="#catalogo-grid-section">Saltar al catálogo de películas</a>
 
-  <!-- Barra de navegación flotante en píldora (centrada arriba, estilo FlixCorn) -->
+  <!-- Barra de navegación flotante en píldora (SOLO Inicio, Buscar y Entrar) -->
   <header class="pill-header" role="banner">
     <nav class="floating-pill-nav" aria-label="Navegación principal">
-      <a href="#top" id="brand-home-link" class="pill-brand" aria-label="CineParaCiegos, ir al inicio">
-        <span class="pill-brand-dot" aria-hidden="true"></span>
-        <span class="pill-brand-name">CineParaCiegos</span>
-      </a>
+      <button type="button" id="btn-nav-inicio" class="pill-nav-btn is-active" aria-current="page">
+        Inicio
+      </button>
 
-      <div class="pill-nav-links">
-        <button type="button" id="btn-nav-inicio" class="pill-nav-btn is-active" aria-current="page">
-          Inicio
-        </button>
-        <button
-          type="button"
-          id="btn-nav-buscar"
-          class="pill-nav-btn"
-          aria-expanded="false"
-          aria-controls="barra-busqueda-flotante"
-        >
-          <svg class="pill-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
-            <circle cx="11" cy="11" r="7"></circle>
-            <line x1="20" y1="20" x2="16.4" y2="16.4"></line>
-          </svg>
-          <span>Buscar</span>
-        </button>
-      </div>
+      <button
+        type="button"
+        id="btn-nav-buscar"
+        class="pill-nav-btn"
+        aria-expanded="false"
+        aria-controls="barra-busqueda-flotante"
+      >
+        <svg class="pill-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+          <circle cx="11" cy="11" r="7"></circle>
+          <line x1="20" y1="20" x2="16.4" y2="16.4"></line>
+        </svg>
+        <span>Buscar</span>
+      </button>
 
       <a
         href="https://audescai.tech"
         class="pill-enter-link"
-        aria-label="Entrar al estudio de creadores AudescAI"
+        aria-label="Entrar a AudescAI.tech para creadores y editores"
       >
         Entrar
       </a>
@@ -93,7 +87,7 @@
       Cargando catálogo de películas con audiodescripción...
     </div>
 
-    <!-- Sección principal del catálogo (Estilo FlixCorn) -->
+    <!-- 1. SECCIÓN PRINCIPAL DEL CATÁLOGO DE PELÍCULAS (Estilo FlixCorn) -->
     <section
       id="catalogo-grid-section"
       class="catalog-section"
@@ -158,22 +152,81 @@
       <!-- Cuadrícula principal de pósters verticales 2:3 (6 columnas en escritorio) -->
       <div id="grid-peliculas" class="posters-grid" role="list" hidden></div>
     </section>
+
+    <!-- 2. MENSAJE INFERIOR DE CRÉDITO A AUDESCAI.TECH -->
+    <section class="audescai-credit-banner" aria-label="Información sobre AudescAI.tech">
+      <div class="audescai-credit-content">
+        <span class="audescai-credit-dot" aria-hidden="true"></span>
+        <p class="audescai-credit-text">
+          Este proyecto es creado gracias a <a href="https://audescai.tech" class="audescai-inline-link">AudescAI.tech</a>.
+          Ingresa para editar más proyectos como este y permitir a personas poder acceder a contenido audiodescriptivo.
+        </p>
+      </div>
+      <a href="https://audescai.tech" class="audescai-cta-pill">
+        Ir a AudescAI.tech
+      </a>
+    </section>
+
+    <!-- 3. CATÁLOGO DE PERFILES INDEPENDIENTES (COLABORADORES Y EQUIPO) -->
+    <section
+      id="perfiles-section"
+      class="profiles-section"
+      aria-labelledby="titulo-perfiles"
+    >
+      <div class="section-header">
+        <div class="section-title-group">
+          <span class="section-badge-icon" aria-hidden="true">★</span>
+          <h2 id="titulo-perfiles" class="section-title">Quienes integran este proyecto</h2>
+        </div>
+
+        <div class="profiles-admin-controls">
+          <button
+            type="button"
+            id="btn-agregar-perfil"
+            class="btn-gold-outline btn-sm"
+            hidden
+          >
+            + Agregar perfil
+          </button>
+          <button
+            type="button"
+            id="btn-admin-perfiles-auth"
+            class="btn-discreet-admin"
+            aria-label="Gestionar perfiles como administrador"
+          >
+            Gestionar perfiles
+          </button>
+          <button
+            type="button"
+            id="btn-admin-logout"
+            class="btn-discreet-admin"
+            hidden
+          >
+            Salir de edición
+          </button>
+        </div>
+      </div>
+
+      <div id="perfiles-empty" class="profiles-empty" hidden>
+        <p>Próximamente conocerás aquí a los colaboradores y creadores que integran este proyecto.</p>
+      </div>
+
+      <div id="grid-perfiles" class="profiles-grid" role="list"></div>
+    </section>
   </main>
 
   <footer class="site-footer" role="contentinfo">
     <div class="footer-inner">
-      <div class="footer-brand">
-        <span class="pill-brand-dot" aria-hidden="true"></span>
-        <span>CineParaCiegos</span>
-      </div>
       <p class="footer-text">
-        Cine accesible con audiodescripción en español. Compatible con lectores de pantalla y teclado.
+        Contenido accesible con audiodescripción en español · Compatible con lectores de pantalla y teclado.
       </p>
-      <a href="https://audescai.tech" class="footer-studio-link">Estudio AudescAI</a>
+      <a href="https://audescai.tech" class="footer-studio-link">AudescAI.tech</a>
     </div>
   </footer>
 
-  <!-- Reproductor Modal Accesible (Al hacer clic en cualquier póster) -->
+  <!-- ========================================================================
+       REPRODUCTOR MODAL ACCESIBLE (AUDIO MP3 MEZCLADO O VIDEO MP4 CON PISTA AD ACTIVABLE)
+       ======================================================================== -->
   <div
     id="player-modal"
     class="modal-root"
@@ -185,19 +238,52 @@
   >
     <div id="modal-backdrop" class="modal-backdrop"></div>
 
-    <div class="modal-card">
+    <div id="modal-card-container" class="modal-card">
       <button
         type="button"
         id="btn-cerrar-modal"
         class="modal-close-btn"
-        aria-label="Cerrar reproductor y detener audio"
+        aria-label="Cerrar reproductor y detener reproducción"
       >
         <span aria-hidden="true">✕</span>
         <span class="modal-close-label">Cerrar</span>
       </button>
 
-      <div class="modal-layout">
-        <div class="modal-poster-wrap">
+      <!-- Escenario de Video MP4 (visible solo cuando el administrador publicó la obra en Video) -->
+      <div id="modal-video-stage" class="modal-video-stage" hidden>
+        <div class="modal-video-frame">
+          <video
+            id="modal-video-player"
+            class="modal-video-element"
+            controls
+            playsinline
+            preload="metadata"
+          ></video>
+          <!-- Pista separada de audiodescripción sincronizada con el video (activada por defecto) -->
+          <audio id="modal-ad-sync-player" preload="auto" hidden></audio>
+        </div>
+
+        <!-- Barra accesible para activar / desactivar la pista de audiodescripción en el video -->
+        <div id="modal-ad-toggle-bar" class="modal-ad-toggle-bar" hidden>
+          <div class="modal-ad-toggle-info">
+            <span class="modal-badge-ad">AD</span>
+            <span id="modal-ad-status-text" class="modal-ad-status-text">
+              Pista de audiodescripción activada por defecto
+            </span>
+          </div>
+          <button
+            type="button"
+            id="btn-toggle-ad-video"
+            class="btn-ad-toggle is-active"
+            aria-pressed="true"
+          >
+            Audiodescripción: Activada
+          </button>
+        </div>
+      </div>
+
+      <div id="modal-body-layout" class="modal-layout">
+        <div id="modal-poster-col" class="modal-poster-wrap">
           <img
             id="modal-portada"
             class="modal-poster-img"
@@ -221,9 +307,10 @@
             <p id="modal-sinopsis" class="modal-synopsis"></p>
           </div>
 
-          <div class="modal-audio-box">
+          <!-- Reproductor de Audio MP3 (audio original + audiodescripción, visible cuando la obra es Solo Audio) -->
+          <div id="modal-audio-box" class="modal-audio-box">
             <label for="modal-audio-player" class="modal-audio-label">
-              Reproductor de audiodescripción
+              Reproductor de película con audiodescripción
             </label>
             <audio
               id="modal-audio-player"
@@ -232,10 +319,176 @@
               autoplay
               preload="metadata"
             ></audio>
-            <p id="modal-audio-error" class="modal-audio-error" role="alert" hidden></p>
           </div>
+
+          <p id="modal-media-error" class="modal-audio-error" role="alert" hidden></p>
         </div>
       </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================
+       MODAL PARA AGREGAR PERFIL INDEPENDIENTE (SOLO ADMINISTRADOR)
+       ======================================================================== -->
+  <div
+    id="perfil-form-modal"
+    class="modal-root"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="perfil-modal-titulo"
+    hidden
+  >
+    <div id="perfil-modal-backdrop" class="modal-backdrop"></div>
+    <div class="modal-card modal-card-narrow">
+      <button
+        type="button"
+        id="btn-cerrar-perfil-modal"
+        class="modal-close-btn"
+        aria-label="Cerrar formulario de perfil"
+      >
+        <span aria-hidden="true">✕</span>
+      </button>
+
+      <h2 id="perfil-modal-titulo" class="form-modal-title">Agregar perfil al proyecto</h2>
+      <p class="form-modal-subtitle">
+        La foto se mostrará automáticamente recortada en máscara de círculo.
+      </p>
+
+      <form id="form-nuevo-perfil" class="profile-form" novalidate>
+        <div class="profile-avatar-picker">
+          <div class="profile-avatar-preview-circle">
+            <img id="perfil-preview-img" src="" alt="Vista previa circular" hidden>
+            <span id="perfil-preview-placeholder" aria-hidden="true">Foto</span>
+          </div>
+          <div class="profile-avatar-inputs">
+            <label for="perfil-foto-input" class="form-field-label">Foto o imagen</label>
+            <input
+              type="file"
+              id="perfil-foto-input"
+              accept="image/webp,image/jpeg,image/png,image/avif"
+              class="form-file-input"
+            >
+            <input
+              type="url"
+              id="perfil-foto-url"
+              class="form-text-input"
+              placeholder="O pega la URL de una foto (opcional)"
+            >
+          </div>
+        </div>
+
+        <div class="form-field">
+          <label for="perfil-nombre-input" class="form-field-label">Nombre *</label>
+          <input
+            type="text"
+            id="perfil-nombre-input"
+            class="form-text-input"
+            maxlength="90"
+            placeholder="Nombre y apellido"
+            required
+          >
+        </div>
+
+        <div class="form-field">
+          <label for="perfil-titulo-input" class="form-field-label">Título *</label>
+          <input
+            type="text"
+            id="perfil-titulo-input"
+            class="form-text-input"
+            maxlength="90"
+            placeholder="Ej: Director, Colaboradora de Audiodescripción..."
+            required
+          >
+        </div>
+
+        <div class="form-field">
+          <label for="perfil-descripcion-input" class="form-field-label">Descripción breve *</label>
+          <textarea
+            id="perfil-descripcion-input"
+            class="form-text-input form-textarea"
+            rows="3"
+            maxlength="240"
+            placeholder="Descripción breve sobre su aporte en el proyecto..."
+            required
+          ></textarea>
+        </div>
+
+        <p id="perfil-form-error" class="modal-audio-error" role="alert" hidden></p>
+
+        <div class="form-modal-actions">
+          <button type="button" id="btn-cancelar-perfil" class="btn-secondary-pill">
+            Cancelar
+          </button>
+          <button type="submit" id="btn-guardar-perfil" class="btn-gold-solid">
+            Guardar perfil
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========================================================================
+       MODAL DISCRETO DE ACCESO ADMINISTRADOR (PARA GESTIONAR PERFILES AQUÍ MISMO)
+       ======================================================================== -->
+  <div
+    id="admin-auth-modal"
+    class="modal-root"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="admin-auth-titulo"
+    hidden
+  >
+    <div id="admin-auth-backdrop" class="modal-backdrop"></div>
+    <div class="modal-card modal-card-narrow">
+      <button
+        type="button"
+        id="btn-cerrar-admin-auth"
+        class="modal-close-btn"
+        aria-label="Cerrar acceso de administrador"
+      >
+        <span aria-hidden="true">✕</span>
+      </button>
+
+      <h2 id="admin-auth-titulo" class="form-modal-title">Acceso de Administrador</h2>
+      <p class="form-modal-subtitle">
+        Inicia sesión con la cuenta administradora para agregar o eliminar perfiles.
+      </p>
+
+      <form id="form-admin-auth" class="profile-form" novalidate>
+        <div class="form-field">
+          <label for="admin-email-input" class="form-field-label">Correo electrónico</label>
+          <input
+            type="email"
+            id="admin-email-input"
+            class="form-text-input"
+            autocomplete="email"
+            placeholder="correo@ejemplo.com"
+            required
+          >
+        </div>
+        <div class="form-field">
+          <label for="admin-pass-input" class="form-field-label">Contraseña</label>
+          <input
+            type="password"
+            id="admin-pass-input"
+            class="form-text-input"
+            autocomplete="current-password"
+            placeholder="••••••••"
+            required
+          >
+        </div>
+
+        <p id="admin-auth-error" class="modal-audio-error" role="alert" hidden></p>
+
+        <div class="form-modal-actions">
+          <button type="button" id="btn-google-admin" class="btn-secondary-pill">
+            Entrar con Google
+          </button>
+          <button type="submit" id="btn-submit-admin-auth" class="btn-gold-solid">
+            Ingresar
+          </button>
+        </div>
+      </form>
     </div>
   </div>
 

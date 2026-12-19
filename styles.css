@@ -1,14 +1,17 @@
 /* ==========================================================================
    CINEPARACIEGOS.COM — Estética Oscura Minimalista Estilo FlixCorn
-   Fondo negro puro, acentos dorados (#F5C518), pósters verticales 2:3 y
-   accesibilidad completa para lectores de pantalla y teclado.
+   - Barra superior en píldora sin título (solo Inicio, Buscar, Entrar)
+   - Cuadrícula de pósters verticales 2:3 a 6 columnas
+   - Reproductor modal accesible con soporte de Audio MP3 mezclado o
+     Video MP4 con pista de Audiodescripción activada por defecto y conmutable
+   - Mensaje de crédito a AudescAI.tech + Catálogo de perfiles en máscara circular
    ========================================================================== */
 
 :root {
   --bg-pure: #050505;
   --bg-elevated: #111113;
   --bg-pill: rgba(22, 22, 24, 0.9);
-  --bg-pill-active: rgba(255, 255, 255, 0.11);
+  --bg-pill-active: rgba(255, 255, 255, 0.12);
   --bg-modal: #101013;
   --border-subtle: rgba(255, 255, 255, 0.1);
   --border-card: rgba(255, 255, 255, 0.07);
@@ -54,7 +57,6 @@ body.modal-open {
   overflow: hidden;
 }
 
-/* Utilidad para lectores de pantalla */
 .sr-only {
   position: absolute;
   width: 1px;
@@ -67,7 +69,6 @@ body.modal-open {
   border: 0;
 }
 
-/* Enlace de salto accesible */
 .skip-link {
   position: fixed;
   top: -100px;
@@ -90,7 +91,7 @@ body.modal-open {
 }
 
 /* ==========================================================================
-   1. BARRA DE NAVEGACIÓN FLOTANTE EN PÍLDORA (CENTRADA ARRIBA)
+   1. BARRA DE NAVEGACIÓN FLOTANTE EN PÍLDORA (SOLO INICIO, BUSCAR Y ENTRAR)
    ========================================================================== */
 
 .pill-header {
@@ -108,8 +109,8 @@ body.modal-open {
   pointer-events: auto;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 7px 10px 7px 16px;
+  gap: 6px;
+  padding: 6px;
   border-radius: 9999px;
   background: var(--bg-pill);
   backdrop-filter: blur(12px);
@@ -119,49 +120,15 @@ body.modal-open {
   max-width: 100%;
 }
 
-.pill-brand {
-  display: inline-flex;
-  align-items: center;
-  gap: 9px;
-  color: var(--text-primary);
-  text-decoration: none;
-  font-weight: 800;
-  font-size: 0.95rem;
-  letter-spacing: -0.02em;
-  padding-right: 8px;
-  white-space: nowrap;
-}
-
-.pill-brand:focus-visible {
-  outline: 2px solid var(--accent-gold);
-  outline-offset: 4px;
-  border-radius: 9999px;
-}
-
-.pill-brand-dot {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: var(--accent-gold);
-  box-shadow: 0 0 10px rgba(245, 197, 24, 0.75);
-  flex-shrink: 0;
-}
-
-.pill-nav-links {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-
 .pill-nav-btn {
   appearance: none;
   border: 0;
   background: transparent;
   color: var(--text-secondary);
   font-family: inherit;
-  font-size: 0.85rem;
+  font-size: 0.86rem;
   font-weight: 600;
-  padding: 8px 15px;
+  padding: 8px 18px;
   border-radius: 9999px;
   cursor: pointer;
   display: inline-flex;
@@ -196,23 +163,21 @@ body.modal-open {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  margin-left: 4px;
-  padding: 8px 15px;
+  padding: 8px 18px;
   border-radius: 9999px;
-  font-size: 0.82rem;
+  font-size: 0.85rem;
   font-weight: 600;
-  color: var(--text-secondary);
+  color: var(--accent-gold);
   text-decoration: none;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--accent-gold-border);
+  background: rgba(245, 197, 24, 0.08);
   transition: color 0.2s ease, border-color 0.2s ease, background-color 0.2s ease;
   white-space: nowrap;
 }
 
 .pill-enter-link:hover {
-  color: var(--accent-gold);
-  border-color: var(--accent-gold-border);
-  background: var(--accent-gold-soft);
+  color: #000000;
+  background: var(--accent-gold);
 }
 
 .pill-enter-link:focus-visible {
@@ -220,7 +185,6 @@ body.modal-open {
   outline-offset: 2px;
 }
 
-/* Panel desplegable de búsqueda en píldora */
 .floating-search-panel {
   pointer-events: auto;
   margin-top: 10px;
@@ -298,16 +262,10 @@ body.modal-open {
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  transition: background-color 0.15s ease;
 }
 
 .search-clear-btn:hover {
   background: rgba(255, 255, 255, 0.2);
-}
-
-.search-clear-btn:focus-visible {
-  outline: 2px solid var(--accent-gold);
-  outline-offset: 2px;
 }
 
 /* ==========================================================================
@@ -320,6 +278,9 @@ body.modal-open {
   max-width: var(--max-width);
   margin: 0 auto;
   padding: 20px 24px 64px;
+  display: flex;
+  flex-direction: column;
+  gap: 52px;
 }
 
 .main-container:focus {
@@ -334,7 +295,8 @@ body.modal-open {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  flex-wrap: wrap;
+  gap: 14px;
   margin-bottom: 20px;
 }
 
@@ -387,7 +349,7 @@ body.modal-open {
   padding: 6px 12px;
   border-radius: 9999px;
   cursor: pointer;
-  transition: background-color 0.2s ease, opacity 0.2s ease;
+  transition: background-color 0.2s ease;
   white-space: nowrap;
 }
 
@@ -400,7 +362,6 @@ body.modal-open {
   outline-offset: 2px;
 }
 
-/* Grid de Pósters: 6 escritorio, 4 tablet, 2-3 móvil, gap 14px */
 .posters-grid {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
@@ -416,6 +377,7 @@ body.modal-open {
 @media (max-width: 760px) {
   .main-container {
     padding: 14px 14px 48px;
+    gap: 40px;
   }
 
   .posters-grid {
@@ -429,19 +391,10 @@ body.modal-open {
 }
 
 @media (max-width: 480px) {
-  .floating-pill-nav {
-    padding: 6px 8px 6px 12px;
-    gap: 4px;
-  }
-
-  .pill-brand-name {
-    font-size: 0.84rem;
-  }
-
   .pill-nav-btn,
   .pill-enter-link {
-    padding: 7px 10px;
-    font-size: 0.78rem;
+    padding: 7px 14px;
+    font-size: 0.8rem;
   }
 
   .posters-grid {
@@ -450,7 +403,6 @@ body.modal-open {
   }
 }
 
-/* Skeletons de carga 2:3 */
 .poster-skeleton {
   aspect-ratio: 2 / 3;
   border-radius: 12px;
@@ -515,7 +467,6 @@ body.modal-open {
   transform: scale(1.04);
 }
 
-/* Póster de respaldo tipográfico limpio si una portada no carga */
 .poster-fallback {
   width: 100%;
   height: 100%;
@@ -537,7 +488,6 @@ body.modal-open {
   transform: scale(1.04);
 }
 
-/* Indicadores discretos en reposo (esquina inferior izquierda y badge AD derecha) */
 .poster-resting-bar {
   position: absolute;
   inset: auto 0 0 0;
@@ -548,7 +498,6 @@ body.modal-open {
   gap: 6px;
   background: linear-gradient(to top, rgba(0, 0, 0, 0.82) 0%, rgba(0, 0, 0, 0) 100%);
   pointer-events: none;
-  transition: opacity 0.22s ease;
 }
 
 .poster-corner-tag {
@@ -581,7 +530,6 @@ body.modal-open {
   flex-shrink: 0;
 }
 
-/* Overlay oscuro centrado en :hover y :focus-visible */
 .poster-hover-overlay {
   position: absolute;
   inset: 0;
@@ -653,7 +601,6 @@ body.modal-open {
   letter-spacing: 0.02em;
 }
 
-/* Paneles de estado vacío / error */
 .feedback-panel {
   padding: 56px 20px;
   text-align: center;
@@ -666,7 +613,6 @@ body.modal-open {
   margin: 0 0 8px;
   font-size: 1.1rem;
   font-weight: 700;
-  color: var(--text-primary);
 }
 
 .feedback-subtitle {
@@ -691,6 +637,11 @@ body.modal-open {
   transition: background-color 0.2s ease, color 0.2s ease;
 }
 
+.btn-gold-outline.btn-sm {
+  font-size: 0.8rem;
+  padding: 7px 15px;
+}
+
 .btn-gold-outline:hover {
   background: var(--accent-gold);
   color: #000000;
@@ -702,7 +653,246 @@ body.modal-open {
 }
 
 /* ==========================================================================
-   4. REPRODUCTOR MODAL ACCESIBLE
+   4. BANNER DE CRÉDITO A AUDESCAI.TECH
+   ========================================================================== */
+
+.audescai-credit-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 22px 26px;
+  border-radius: 18px;
+  background: linear-gradient(135deg, rgba(245, 197, 24, 0.08) 0%, rgba(22, 22, 26, 0.92) 60%);
+  border: 1px solid rgba(245, 197, 24, 0.24);
+}
+
+.audescai-credit-content {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.audescai-credit-dot {
+  width: 10px;
+  height: 10px;
+  margin-top: 7px;
+  border-radius: 50%;
+  background: var(--accent-gold);
+  box-shadow: 0 0 12px rgba(245, 197, 24, 0.8);
+  flex-shrink: 0;
+}
+
+.audescai-credit-text {
+  margin: 0;
+  font-size: 0.95rem;
+  line-height: 1.6;
+  color: #e4e4e7;
+}
+
+.audescai-inline-link {
+  color: var(--accent-gold);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.audescai-inline-link:hover {
+  text-decoration: underline;
+}
+
+.audescai-cta-pill {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 20px;
+  border-radius: 9999px;
+  background: var(--accent-gold);
+  color: #000000;
+  font-size: 0.85rem;
+  font-weight: 700;
+  text-decoration: none;
+  transition: transform 0.18s ease, filter 0.18s ease;
+  white-space: nowrap;
+}
+
+.audescai-cta-pill:hover {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+}
+
+.audescai-cta-pill:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+}
+
+@media (max-width: 720px) {
+  .audescai-credit-banner {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 18px;
+  }
+}
+
+/* ==========================================================================
+   5. CATÁLOGO DE PERFILES INDEPENDIENTES (MÁSCARA CIRCULAR)
+   ========================================================================== */
+
+.profiles-section {
+  width: 100%;
+}
+
+.profiles-admin-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.btn-discreet-admin {
+  appearance: none;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 0.76rem;
+  font-weight: 600;
+  padding: 6px 13px;
+  border-radius: 9999px;
+  cursor: pointer;
+  transition: color 0.2s ease, border-color 0.2s ease;
+}
+
+.btn-discreet-admin:hover {
+  color: var(--text-primary);
+  border-color: rgba(255, 255, 255, 0.2);
+}
+
+.profiles-empty {
+  padding: 36px 20px;
+  text-align: center;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px dashed rgba(255, 255, 255, 0.08);
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+}
+
+.profiles-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 18px;
+}
+
+@media (max-width: 1024px) {
+  .profiles-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 720px) {
+  .profiles-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+  }
+}
+
+@media (max-width: 460px) {
+  .profiles-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.profile-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 24px 18px 20px;
+  border-radius: 16px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-card);
+  transition: border-color 0.22s ease, transform 0.22s ease;
+}
+
+.profile-card:hover {
+  border-color: rgba(245, 197, 24, 0.3);
+  transform: translateY(-2px);
+}
+
+/* Foto arriba resuelta en máscara de círculo */
+.profile-avatar-circle {
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 2px solid var(--accent-gold-border);
+  background: radial-gradient(circle at 50% 30%, #27272f 0%, #121216 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 14px;
+  flex-shrink: 0;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.6);
+}
+
+.profile-avatar-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.profile-avatar-initials {
+  font-size: 1.35rem;
+  font-weight: 800;
+  color: var(--accent-gold);
+  letter-spacing: 0.03em;
+}
+
+.profile-name {
+  margin: 0 0 4px;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.profile-role {
+  margin: 0 0 10px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--accent-gold);
+}
+
+.profile-bio {
+  margin: 0;
+  font-size: 0.84rem;
+  line-height: 1.55;
+  color: var(--text-secondary);
+}
+
+.profile-delete-btn {
+  margin-top: 14px;
+  appearance: none;
+  border: 1px solid rgba(239, 68, 68, 0.35);
+  background: rgba(127, 29, 29, 0.25);
+  color: #fca5a5;
+  font-family: inherit;
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 5px 13px;
+  border-radius: 9999px;
+  cursor: pointer;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.profile-delete-btn:hover {
+  background: rgba(185, 28, 28, 0.65);
+  color: #ffffff;
+}
+
+/* ==========================================================================
+   6. REPRODUCTOR MODAL ACCESIBLE (AUDIO MP3 O VIDEO MP4 CON AD ACTIVABLE)
    ========================================================================== */
 
 .modal-root {
@@ -718,7 +908,7 @@ body.modal-open {
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.84);
+  background: rgba(0, 0, 0, 0.86);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
 }
@@ -727,15 +917,23 @@ body.modal-open {
   position: relative;
   z-index: 1;
   width: 100%;
-  max-width: 780px;
+  max-width: 820px;
   max-height: 92vh;
   overflow-y: auto;
   border-radius: 20px;
   background: var(--bg-modal);
   border: 1px solid rgba(255, 255, 255, 0.12);
-  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.9);
+  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.92);
   padding: 28px;
   animation: modalAppear 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.modal-card.modal-card-video {
+  max-width: 900px;
+}
+
+.modal-card.modal-card-narrow {
+  max-width: 480px;
 }
 
 @keyframes modalAppear {
@@ -753,9 +951,10 @@ body.modal-open {
   position: absolute;
   top: 16px;
   right: 16px;
+  z-index: 5;
   appearance: none;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(20, 20, 24, 0.85);
   color: var(--text-primary);
   font-family: inherit;
   font-size: 0.82rem;
@@ -766,16 +965,89 @@ body.modal-open {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  transition: background-color 0.2s ease, border-color 0.2s ease;
+  transition: background-color 0.2s ease;
 }
 
 .modal-close-btn:hover {
-  background: rgba(255, 255, 255, 0.14);
-  border-color: rgba(255, 255, 255, 0.25);
+  background: rgba(255, 255, 255, 0.16);
 }
 
 .modal-close-btn:focus-visible {
   outline: 2px solid var(--accent-gold);
+  outline-offset: 2px;
+}
+
+/* Escenario de Video MP4 + Barra de conmutación de Audiodescripción */
+.modal-video-stage {
+  margin-top: 22px;
+  margin-bottom: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.modal-video-frame {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: #000000;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.modal-video-element {
+  width: 100%;
+  height: 100%;
+  display: block;
+  background: #000000;
+}
+
+.modal-ad-toggle-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.modal-ad-toggle-info {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.modal-ad-status-text {
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: #e4e4e7;
+}
+
+.btn-ad-toggle {
+  appearance: none;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 0.83rem;
+  font-weight: 700;
+  padding: 8px 16px;
+  border-radius: 9999px;
+  cursor: pointer;
+  transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+}
+
+.btn-ad-toggle.is-active {
+  background: var(--accent-gold);
+  border-color: var(--accent-gold);
+  color: #000000;
+}
+
+.btn-ad-toggle:focus-visible {
+  outline: 2px solid #ffffff;
   outline-offset: 2px;
 }
 
@@ -784,6 +1056,10 @@ body.modal-open {
   grid-template-columns: 220px minmax(0, 1fr);
   gap: 26px;
   align-items: start;
+}
+
+.modal-layout.is-video-mode {
+  grid-template-columns: 1fr;
 }
 
 .modal-poster-wrap {
@@ -809,6 +1085,10 @@ body.modal-open {
   gap: 16px;
   padding-top: 4px;
   padding-right: 36px;
+}
+
+.modal-layout.is-video-mode .modal-details {
+  padding-right: 0;
 }
 
 .modal-badges {
@@ -849,11 +1129,10 @@ body.modal-open {
 
 .modal-title {
   margin: 0;
-  font-size: 1.55rem;
+  font-size: 1.5rem;
   font-weight: 800;
   line-height: 1.2;
   letter-spacing: -0.02em;
-  color: var(--text-primary);
 }
 
 .modal-synopsis-block {
@@ -902,15 +1181,139 @@ body.modal-open {
   accent-color: var(--accent-gold);
 }
 
-.modal-audio-element:focus-visible {
-  outline: 2px solid var(--accent-gold);
-  outline-offset: 3px;
-}
-
 .modal-audio-error {
   margin: 0;
   font-size: 0.82rem;
   color: #fca5a5;
+}
+
+/* Formularios modales de Perfil y Acceso Admin */
+.form-modal-title {
+  margin: 0 0 6px;
+  font-size: 1.2rem;
+  font-weight: 800;
+}
+
+.form-modal-subtitle {
+  margin: 0 0 18px;
+  font-size: 0.84rem;
+  color: var(--text-secondary);
+}
+
+.profile-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.profile-avatar-picker {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px dashed rgba(255, 255, 255, 0.12);
+}
+
+.profile-avatar-preview-circle {
+  width: 76px;
+  height: 76px;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 2px solid var(--accent-gold-border);
+  background: #18181d;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.profile-avatar-preview-circle img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.profile-avatar-inputs {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.form-field-label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #e4e4e7;
+}
+
+.form-file-input {
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+}
+
+.form-text-input {
+  width: 100%;
+  padding: 10px 13px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 0.88rem;
+  outline: none;
+}
+
+.form-text-input:focus {
+  border-color: var(--accent-gold);
+}
+
+.form-textarea {
+  resize: vertical;
+}
+
+.form-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.btn-secondary-pill {
+  appearance: none;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 0.84rem;
+  font-weight: 600;
+  padding: 9px 18px;
+  border-radius: 9999px;
+  cursor: pointer;
+}
+
+.btn-gold-solid {
+  appearance: none;
+  border: 0;
+  background: var(--accent-gold);
+  color: #000000;
+  font-family: inherit;
+  font-size: 0.84rem;
+  font-weight: 700;
+  padding: 9px 20px;
+  border-radius: 9999px;
+  cursor: pointer;
 }
 
 @media (max-width: 680px) {
@@ -938,7 +1341,7 @@ body.modal-open {
 }
 
 /* ==========================================================================
-   5. PIE DE PÁGINA MINIMALISTA
+   7. PIE DE PÁGINA MINIMALISTA
    ========================================================================== */
 
 .site-footer {
@@ -959,14 +1362,6 @@ body.modal-open {
   color: var(--text-muted);
 }
 
-.footer-brand {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-weight: 700;
-  color: var(--text-secondary);
-}
-
 .footer-text {
   margin: 0;
 }
@@ -975,15 +1370,8 @@ body.modal-open {
   color: var(--text-secondary);
   text-decoration: none;
   font-weight: 600;
-  transition: color 0.2s ease;
 }
 
 .footer-studio-link:hover {
   color: var(--accent-gold);
-}
-
-.footer-studio-link:focus-visible {
-  outline: 2px solid var(--accent-gold);
-  outline-offset: 3px;
-  border-radius: 6px;
 }

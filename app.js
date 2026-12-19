@@ -6,9 +6,17 @@ import {
   where,
   getDocs
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import {
+  getAuth,
+  onAuthStateChanged,
+  signInWithEmailAndPassword,
+  GoogleAuthProvider,
+  signInWithPopup,
+  signOut
+} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 
 /* ==========================================================================
-   1. CONFIGURACIÓN FIREBASE (Lectura pública de catalogo_peliculas)
+   1. CONFIGURACIÓN FIREBASE Y SERVIDOR API
    ========================================================================== */
 
 const firebaseConfig = {
@@ -22,14 +30,18 @@ const firebaseConfig = {
   measurementId: "G-VBZ2JMBTQW"
 };
 
+const ADMIN_EMAIL = "editor.online.latam@gmail.com";
+const API_BASE = "https://api.audescai.tech";
+
 const app = initializeApp(firebaseConfig);
 const db = getFirestore(app);
+const auth = getAuth(app);
+auth.languageCode = "es";
 
 /* ==========================================================================
    2. REFERENCIAS DEL DOM Y ESTADO
    ========================================================================== */
 
-const brandHomeLink = document.getElementById("brand-home-link");
 const btnNavInicio = document.getElementById("btn-nav-inicio");
 const btnNavBuscar = document.getElementById("btn-nav-buscar");
 const panelBusqueda = document.getElementById("barra-busqueda-flotante");
@@ -53,29 +65,77 @@ const mensajeErrorCatalogo = document.getElementById("mensaje-error-catalogo");
 const btnReintentar = document.getElementById("btn-reintentar");
 const gridPeliculas = document.getElementById("grid-peliculas");
 
-// Reproductor Modal Accesible
+// Reproductor Modal Accesible (Audio MP3 mezclado o Video MP4 con Pista AD activable)
 const playerModal = document.getElementById("player-modal");
 const modalBackdrop = document.getElementById("modal-backdrop");
+const modalCardContainer = document.getElementById("modal-card-container");
 const btnCerrarModal = document.getElementById("btn-cerrar-modal");
+const modalVideoStage = document.getElementById("modal-video-stage");
+const modalVideoPlayer = document.getElementById("modal-video-player");
+const modalAdSyncPlayer = document.getElementById("modal-ad-sync-player");
+const modalAdToggleBar = document.getElementById("modal-ad-toggle-bar");
+const modalAdStatusText = document.getElementById("modal-ad-status-text");
+const btnToggleAdVideo = document.getElementById("btn-toggle-ad-video");
+
+const modalBodyLayout = document.getElementById("modal-body-layout");
+const modalPosterCol = document.getElementById("modal-poster-col");
 const modalPortada = document.getElementById("modal-portada");
 const modalAnio = document.getElementById("modal-anio");
 const modalGenero = document.getElementById("modal-genero");
 const modalDuracion = document.getElementById("modal-duracion");
 const modalTitulo = document.getElementById("modal-titulo");
 const modalSinopsis = document.getElementById("modal-sinopsis");
+const modalAudioBox = document.getElementById("modal-audio-box");
 const modalAudioPlayer = document.getElementById("modal-audio-player");
-const modalAudioError = document.getElementById("modal-audio-error");
+const modalMediaError = document.getElementById("modal-media-error");
+
+// Catálogo de Perfiles Independientes
+const gridPerfiles = document.getElementById("grid-perfiles");
+const perfilesEmpty = document.getElementById("perfiles-empty");
+const btnAgregarPerfil = document.getElementById("btn-agregar-perfil");
+const btnAdminPerfilesAuth = document.getElementById("btn-admin-perfiles-auth");
+const btnAdminLogout = document.getElementById("btn-admin-logout");
+
+// Modal Nuevo Perfil
+const perfilFormModal = document.getElementById("perfil-form-modal");
+const perfilModalBackdrop = document.getElementById("perfil-modal-backdrop");
+const btnCerrarPerfilModal = document.getElementById("btn-cerrar-perfil-modal");
+const btnCancelarPerfil = document.getElementById("btn-cancelar-perfil");
+const formNuevoPerfil = document.getElementById("form-nuevo-perfil");
+const perfilFotoInput = document.getElementById("perfil-foto-input");
+const perfilFotoUrl = document.getElementById("perfil-foto-url");
+const perfilPreviewImg = document.getElementById("perfil-preview-img");
+const perfilPreviewPlaceholder = document.getElementById("perfil-preview-placeholder");
+const perfilNombreInput = document.getElementById("perfil-nombre-input");
+const perfilTituloInput = document.getElementById("perfil-titulo-input");
+const perfilDescripcionInput = document.getElementById("perfil-descripcion-input");
+const perfilFormError = document.getElementById("perfil-form-error");
+const btnGuardarPerfil = document.getElementById("btn-guardar-perfil");
+
+// Modal Acceso Admin
+const adminAuthModal = document.getElementById("admin-auth-modal");
+const adminAuthBackdrop = document.getElementById("admin-auth-backdrop");
+const btnCerrarAdminAuth = document.getElementById("btn-cerrar-admin-auth");
+const formAdminAuth = document.getElementById("form-admin-auth");
+const adminEmailInput = document.getElementById("admin-email-input");
+const adminPassInput = document.getElementById("admin-pass-input");
+const adminAuthError = document.getElementById("admin-auth-error");
+const btnGoogleAdmin = document.getElementById("btn-google-admin");
+const btnSubmitAdminAuth = document.getElementById("btn-submit-admin-auth");
 
 let peliculasPublicadas = [];
+let perfilesLista = [];
 let peliculaActivaModal = null;
 let ultimoElementoEnfocado = null;
+let adVideoActiva = true; // Por defecto SIEMPRE activada para usuarios ciegos
+let esAdminSesion = false;
 
 /* ==========================================================================
    3. UTILIDADES DE NORMALIZACIÓN, DURACIÓN Y AÑO
    ========================================================================== */
 
 const POSTER_PLACEHOLDER_SVG = (titulo) => {
-  const safeText = String(titulo || "CineParaCiegos")
+  const safeText = String(titulo || "Película")
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
@@ -182,9 +242,18 @@ function mapearPelicula(docSnap) {
     d.portada_url || d.portada_webp || d.portada || d.portada_preview_url || ""
   ).trim();
 
-  const audioUrl = String(
-    d.audio_url || d.audio_mp3 || d.mp3_url || d.video_url || ""
-  ).trim();
+  const rawVideoUrl = String(d.video_url || d.video_mp4 || "").trim();
+  const rawAudioUrl = String(d.audio_url || d.audio_mp3 || d.mp3_url || "").trim();
+  const adTrackUrl = String(d.ad_track_url || "").trim();
+
+  const audioIsMp4 = rawAudioUrl.split("?")[0].toLowerCase().endsWith(".mp4");
+  const esVideo =
+    (String(d.tipo_medio || "").toLowerCase() === "video" && Boolean(rawVideoUrl || audioIsMp4)) ||
+    Boolean(rawVideoUrl) ||
+    audioIsMp4;
+
+  const videoUrl = esVideo ? (rawVideoUrl || rawAudioUrl) : "";
+  const audioUrl = audioIsMp4 ? "" : rawAudioUrl;
 
   const pastillaHover = anio || duracion || String(new Date().getFullYear());
   const etiquetaEsquina = duracion || genero;
@@ -201,6 +270,10 @@ function mapearPelicula(docSnap) {
     etiquetaEsquina,
     portadaUrl,
     audioUrl,
+    videoUrl,
+    adTrackUrl,
+    tieneAdSeparada: Boolean(esVideo && adTrackUrl),
+    esVideo,
     fechaMillis,
     busquedaIndex: normalizarTexto(`${titulo} ${genero} ${anio}`)
   };
@@ -267,7 +340,6 @@ function crearTarjetaPoster(pelicula) {
     `Reproducir audiodescripción de ${pelicula.titulo} (${pelicula.pastillaHover})`
   );
 
-  // Portada .webp ocupando todo el póster 2:3
   if (pelicula.portadaUrl) {
     const img = document.createElement("img");
     img.className = "poster-img";
@@ -292,7 +364,6 @@ function crearTarjetaPoster(pelicula) {
     cardBtn.appendChild(fb);
   }
 
-  // Barra inferior discreta en reposo: duración/género a la izquierda + badge AD amarillo a la derecha
   const restingBar = document.createElement("div");
   restingBar.className = "poster-resting-bar";
   restingBar.setAttribute("aria-hidden", "true");
@@ -309,7 +380,6 @@ function crearTarjetaPoster(pelicula) {
   restingBar.appendChild(cornerTag);
   restingBar.appendChild(adBadge);
 
-  // Overlay oscuro centrado al hacer hover o focus-visible (Play circular blanco + Título + Año en dorado)
   const overlay = document.createElement("div");
   overlay.className = "poster-hover-overlay";
   overlay.setAttribute("aria-hidden", "true");
@@ -399,7 +469,7 @@ function renderizarCatalogo() {
 }
 
 /* ==========================================================================
-   6. NAVEGACIÓN EN PÍLDORA (INICIO, BUSCAR, VER TODO)
+   6. NAVEGACIÓN EN PÍLDORA (SOLO INICIO, BUSCAR Y ENTRAR)
    ========================================================================== */
 
 function alternarPanelBusqueda(forzarEstado) {
@@ -438,12 +508,6 @@ btnNavInicio.addEventListener("click", () => {
   window.scrollTo({ top: 0, behavior: "smooth" });
 });
 
-brandHomeLink.addEventListener("click", (e) => {
-  e.preventDefault();
-  restablecerFiltrosYVolverInicio();
-  window.scrollTo({ top: 0, behavior: "smooth" });
-});
-
 btnVerTodo.addEventListener("click", () => {
   restablecerFiltrosYVolverInicio();
 });
@@ -470,16 +534,115 @@ btnLimpiarBusqueda.addEventListener("click", () => {
 btnReintentar.addEventListener("click", cargarCatalogo);
 
 /* ==========================================================================
-   7. REPRODUCTOR MODAL ACCESIBLE (<audio controls autoplay preload="metadata">)
+   7. REPRODUCTOR MODAL ACCESIBLE:
+      - MODO AUDIO: Póster + <audio> con mezcla (audio original + audiodescripción)
+      - MODO VIDEO: <video> original + pista AD sincronizada ACTIVADA POR DEFECTO
+        y botón para activar o desactivar la audiodescripción en cualquier momento
    ========================================================================== */
+
+function detenerMediosModal() {
+  for (const media of [modalAudioPlayer, modalVideoPlayer, modalAdSyncPlayer]) {
+    if (!media) continue;
+    try {
+      media.pause();
+      media.removeAttribute("src");
+      media.load();
+    } catch (_) { }
+  }
+}
+
+function actualizarUIEstadoAdVideo() {
+  btnToggleAdVideo.classList.toggle("is-active", adVideoActiva);
+  btnToggleAdVideo.setAttribute("aria-pressed", String(adVideoActiva));
+  if (adVideoActiva) {
+    btnToggleAdVideo.textContent = "Audiodescripción: Activada";
+    btnToggleAdVideo.setAttribute(
+      "aria-label",
+      "Audiodescripción activada. Pulsa para desactivar la audiodescripción y escuchar solo el audio original del video."
+    );
+    modalAdStatusText.textContent =
+      "Audiodescripción activada (puedes desactivarla si deseas ver solo con el audio original)";
+  } else {
+    btnToggleAdVideo.textContent = "Audiodescripción: Desactivada";
+    btnToggleAdVideo.setAttribute(
+      "aria-label",
+      "Audiodescripción desactivada. Pulsa para activar la pista de audiodescripción."
+    );
+    modalAdStatusText.textContent =
+      "Reproduciendo solo el audio original del video";
+  }
+}
+
+function sincronizarPistaAdConVideo(forzarSeek = false) {
+  if (
+    !peliculaActivaModal ||
+    !peliculaActivaModal.tieneAdSeparada ||
+    !modalAdSyncPlayer.getAttribute("src")
+  ) {
+    return;
+  }
+
+  modalAdSyncPlayer.playbackRate = modalVideoPlayer.playbackRate || 1;
+  modalAdSyncPlayer.muted = modalVideoPlayer.muted || !adVideoActiva;
+  modalAdSyncPlayer.volume = modalVideoPlayer.muted ? 0 : modalVideoPlayer.volume;
+
+  if (!adVideoActiva) {
+    if (!modalAdSyncPlayer.paused) {
+      modalAdSyncPlayer.pause();
+    }
+    return;
+  }
+
+  const diff = Math.abs(modalAdSyncPlayer.currentTime - modalVideoPlayer.currentTime);
+  if (forzarSeek || diff > 0.28) {
+    try {
+      modalAdSyncPlayer.currentTime = modalVideoPlayer.currentTime;
+    } catch (_) { }
+  }
+
+  if (!modalVideoPlayer.paused && !modalVideoPlayer.ended) {
+    if (modalAdSyncPlayer.paused) {
+      modalAdSyncPlayer.play().catch(() => { });
+    }
+  } else if (!modalAdSyncPlayer.paused) {
+    modalAdSyncPlayer.pause();
+  }
+}
+
+btnToggleAdVideo.addEventListener("click", () => {
+  adVideoActiva = !adVideoActiva;
+  actualizarUIEstadoAdVideo();
+  sincronizarPistaAdConVideo(true);
+  estadoCatalogo.textContent = adVideoActiva
+    ? "Pista de audiodescripción activada."
+    : "Pista de audiodescripción desactivada.";
+});
+
+// Eventos de sincronización precisa entre <video> y la pista separada de audiodescripción
+modalVideoPlayer.addEventListener("play", () => sincronizarPistaAdConVideo(true));
+modalVideoPlayer.addEventListener("playing", () => sincronizarPistaAdConVideo(true));
+modalVideoPlayer.addEventListener("pause", () => {
+  if (!modalAdSyncPlayer.paused) modalAdSyncPlayer.pause();
+});
+modalVideoPlayer.addEventListener("waiting", () => {
+  if (!modalAdSyncPlayer.paused) modalAdSyncPlayer.pause();
+});
+modalVideoPlayer.addEventListener("ended", () => {
+  if (!modalAdSyncPlayer.paused) modalAdSyncPlayer.pause();
+});
+modalVideoPlayer.addEventListener("seeked", () => sincronizarPistaAdConVideo(true));
+modalVideoPlayer.addEventListener("ratechange", () => sincronizarPistaAdConVideo(false));
+modalVideoPlayer.addEventListener("volumechange", () => sincronizarPistaAdConVideo(false));
+modalVideoPlayer.addEventListener("timeupdate", () => sincronizarPistaAdConVideo(false));
 
 function abrirModalReproductor(pelicula, triggerEl = null) {
   if (!pelicula) return;
   ultimoElementoEnfocado = triggerEl || document.activeElement;
+  detenerMediosModal();
   peliculaActivaModal = pelicula;
 
-  modalAudioError.hidden = true;
-  modalAudioError.textContent = "";
+  modalMediaError.hidden = true;
+  modalMediaError.textContent = "";
 
   const srcPortada = pelicula.portadaUrl || POSTER_PLACEHOLDER_SVG(pelicula.titulo);
   modalPortada.src = srcPortada;
@@ -503,32 +666,73 @@ function abrirModalReproductor(pelicula, triggerEl = null) {
 
   modalSinopsis.textContent = pelicula.sinopsis;
 
-  // Pausar cualquier pista previa y conectar la URL del .mp3 de la película
-  try {
-    modalAudioPlayer.pause();
-    modalAudioPlayer.removeAttribute("src");
-    modalAudioPlayer.load();
-  } catch (_) {}
+  if (pelicula.esVideo && pelicula.videoUrl) {
+    // MODO VIDEO: pasa video original + pista AD separada ACTIVADA POR DEFECTO
+    modalCardContainer.classList.add("modal-card-video");
+    modalBodyLayout.classList.add("is-video-mode");
+    modalPosterCol.hidden = true;
+    modalAudioBox.hidden = true;
+    modalVideoStage.hidden = false;
 
-  if (pelicula.audioUrl) {
-    modalAudioPlayer.src = pelicula.audioUrl;
-    modalAudioPlayer.load();
+    adVideoActiva = true;
+    actualizarUIEstadoAdVideo();
+
+    modalVideoPlayer.poster = srcPortada;
+    modalVideoPlayer.src = pelicula.videoUrl;
+    modalVideoPlayer.load();
+
+    if (pelicula.tieneAdSeparada && pelicula.adTrackUrl) {
+      modalAdToggleBar.hidden = false;
+      modalAdSyncPlayer.src = pelicula.adTrackUrl;
+      modalAdSyncPlayer.load();
+    } else {
+      modalAdToggleBar.hidden = true;
+    }
+
+    playerModal.hidden = false;
+    document.body.classList.add("modal-open");
+
+    modalVideoPlayer
+      .play()
+      .then(() => {
+        sincronizarPistaAdConVideo(true);
+      })
+      .catch(() => { });
+
+    setTimeout(() => {
+      if (!modalAdToggleBar.hidden) {
+        btnToggleAdVideo.focus();
+      } else {
+        modalVideoPlayer.focus();
+      }
+    }, 30);
   } else {
-    modalAudioError.textContent =
-      "El audio audiodescrito de esta película no está disponible temporalmente.";
-    modalAudioError.hidden = false;
-  }
+    // MODO SOLO AUDIO: Póster + <audio controls autoplay preload="metadata"> (audio original + AD mezclados)
+    modalCardContainer.classList.remove("modal-card-video");
+    modalBodyLayout.classList.remove("is-video-mode");
+    modalVideoStage.hidden = true;
+    modalAdToggleBar.hidden = true;
+    modalPosterCol.hidden = false;
+    modalAudioBox.hidden = false;
 
-  playerModal.hidden = false;
-  document.body.classList.add("modal-open");
+    if (pelicula.audioUrl) {
+      modalAudioPlayer.src = pelicula.audioUrl;
+      modalAudioPlayer.load();
+    } else {
+      modalMediaError.textContent =
+        "El archivo de audio de esta película no está disponible temporalmente.";
+      modalMediaError.hidden = false;
+    }
 
-  if (pelicula.audioUrl) {
-    modalAudioPlayer.play().catch(() => {
-      // Si el navegador solicita interacción explícita, el control nativo queda enfocado listo para reproducir
-    });
-    setTimeout(() => modalAudioPlayer.focus(), 30);
-  } else {
-    setTimeout(() => btnCerrarModal.focus(), 30);
+    playerModal.hidden = false;
+    document.body.classList.add("modal-open");
+
+    if (pelicula.audioUrl) {
+      modalAudioPlayer.play().catch(() => { });
+      setTimeout(() => modalAudioPlayer.focus(), 30);
+    } else {
+      setTimeout(() => btnCerrarModal.focus(), 30);
+    }
   }
 }
 
@@ -538,33 +742,22 @@ function cerrarModalReproductor() {
   peliculaActivaModal = null;
   playerModal.hidden = true;
   document.body.classList.remove("modal-open");
-
-  try {
-    modalAudioPlayer.pause();
-    modalAudioPlayer.removeAttribute("src");
-    modalAudioPlayer.load();
-  } catch (_) {}
+  detenerMediosModal();
 
   if (ultimoElementoEnfocado && typeof ultimoElementoEnfocado.focus === "function") {
     ultimoElementoEnfocado.focus();
   }
 }
 
-// Actualizar duración exacta automáticamente cuando carga los metadatos del MP3
-modalAudioPlayer.addEventListener("loadedmetadata", () => {
-  if (
-    !peliculaActivaModal ||
-    !Number.isFinite(modalAudioPlayer.duration) ||
-    modalAudioPlayer.duration <= 0
-  ) {
+function actualizarDuracionDetectada(durSeconds) {
+  if (!peliculaActivaModal || !Number.isFinite(durSeconds) || durSeconds <= 0) {
     return;
   }
-  const durReal = formatearDuracionHumana(modalAudioPlayer.duration);
+  const durReal = formatearDuracionHumana(durSeconds);
   if (durReal) {
     peliculaActivaModal.duracion = durReal;
     modalDuracion.textContent = durReal;
     modalDuracion.hidden = false;
-
     const badgeEsquina = gridPeliculas.querySelector(
       `[data-corner-duration-id="${CSS.escape(peliculaActivaModal.id)}"]`
     );
@@ -572,19 +765,347 @@ modalAudioPlayer.addEventListener("loadedmetadata", () => {
       badgeEsquina.textContent = durReal;
     }
   }
+}
+
+modalAudioPlayer.addEventListener("loadedmetadata", () => {
+  actualizarDuracionDetectada(modalAudioPlayer.duration);
+});
+
+modalVideoPlayer.addEventListener("loadedmetadata", () => {
+  actualizarDuracionDetectada(modalVideoPlayer.duration);
 });
 
 modalAudioPlayer.addEventListener("error", () => {
   if (!peliculaActivaModal || playerModal.hidden || !modalAudioPlayer.getAttribute("src")) return;
-  modalAudioError.textContent =
-    "No se pudo reproducir el archivo de audio de esta película. Inténtalo de nuevo más tarde.";
-  modalAudioError.hidden = false;
+  modalMediaError.textContent =
+    "No se pudo reproducir el audio de esta película. Inténtalo de nuevo más tarde.";
+  modalMediaError.hidden = false;
+});
+
+modalVideoPlayer.addEventListener("error", () => {
+  if (!peliculaActivaModal || playerModal.hidden || !modalVideoPlayer.getAttribute("src")) return;
+  modalMediaError.textContent =
+    "No se pudo reproducir el video de esta película. Inténtalo de nuevo más tarde.";
+  modalMediaError.hidden = false;
 });
 
 btnCerrarModal.addEventListener("click", cerrarModalReproductor);
 modalBackdrop.addEventListener("click", cerrarModalReproductor);
 
-// Cierre con Escape y trampa de foco accesible dentro del modal
+/* ==========================================================================
+   8. CATÁLOGO DE PERFILES INDEPENDIENTES (MÁSCARA DE CÍRCULO + AGREGAR/ELIMINAR)
+   ========================================================================== */
+
+function obtenerIniciales(nombre) {
+  const partes = String(nombre || "C")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  if (partes.length >= 2) {
+    return (partes[0][0] + partes[1][0]).toUpperCase();
+  }
+  return String(partes[0] || "C").slice(0, 2).toUpperCase();
+}
+
+async function cargarPerfiles() {
+  try {
+    const res = await fetch(`${API_BASE}/api/catalogo/perfiles`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    perfilesLista = Array.isArray(data.perfiles) ? data.perfiles : [];
+  } catch (err) {
+    console.warn("Aviso al consultar perfiles:", err);
+    perfilesLista = [];
+  }
+  renderizarPerfiles();
+}
+
+function renderizarPerfiles() {
+  gridPerfiles.textContent = "";
+  if (perfilesLista.length === 0) {
+    perfilesEmpty.hidden = false;
+    gridPerfiles.hidden = true;
+    return;
+  }
+
+  perfilesEmpty.hidden = true;
+  gridPerfiles.hidden = false;
+
+  const frag = document.createDocumentFragment();
+  perfilesLista.forEach((pf) => {
+    const card = document.createElement("article");
+    card.className = "profile-card";
+    card.setAttribute("role", "listitem");
+
+    const avatarWrap = document.createElement("div");
+    avatarWrap.className = "profile-avatar-circle";
+
+    if (pf.foto_url) {
+      const img = document.createElement("img");
+      img.className = "profile-avatar-img";
+      img.src = pf.foto_url;
+      img.alt = `Foto de ${pf.nombre}`;
+      img.loading = "lazy";
+      img.addEventListener("error", () => {
+        img.remove();
+        const ini = document.createElement("span");
+        ini.className = "profile-avatar-initials";
+        ini.setAttribute("aria-hidden", "true");
+        ini.textContent = obtenerIniciales(pf.nombre);
+        avatarWrap.appendChild(ini);
+      });
+      avatarWrap.appendChild(img);
+    } else {
+      const ini = document.createElement("span");
+      ini.className = "profile-avatar-initials";
+      ini.setAttribute("aria-hidden", "true");
+      ini.textContent = obtenerIniciales(pf.nombre);
+      avatarWrap.appendChild(ini);
+    }
+
+    const h3 = document.createElement("h3");
+    h3.className = "profile-name";
+    h3.textContent = pf.nombre || "";
+
+    const pRole = document.createElement("p");
+    pRole.className = "profile-role";
+    pRole.textContent = pf.titulo || "";
+
+    const pBio = document.createElement("p");
+    pBio.className = "profile-bio";
+    pBio.textContent = pf.descripcion || "";
+
+    card.appendChild(avatarWrap);
+    card.appendChild(h3);
+    card.appendChild(pRole);
+    card.appendChild(pBio);
+
+    if (esAdminSesion) {
+      const btnDel = document.createElement("button");
+      btnDel.type = "button";
+      btnDel.className = "profile-delete-btn";
+      btnDel.textContent = "Eliminar perfil";
+      btnDel.setAttribute("aria-label", `Eliminar perfil de ${pf.nombre}`);
+      btnDel.addEventListener("click", () => eliminarPerfil(pf, btnDel));
+      card.appendChild(btnDel);
+    }
+
+    frag.appendChild(card);
+  });
+
+  gridPerfiles.appendChild(frag);
+}
+
+async function eliminarPerfil(pf, btnEl) {
+  if (!esAdminSesion || !auth.currentUser) return;
+  if (!window.confirm(`¿Eliminar el perfil de "${pf.nombre}"?`)) return;
+
+  btnEl.disabled = true;
+  btnEl.textContent = "Eliminando...";
+  try {
+    const idToken = await auth.currentUser.getIdToken(true);
+    const res = await fetch(
+      `${API_BASE}/api/admin/catalogo/perfiles/${encodeURIComponent(pf.id)}`,
+      {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${idToken}` }
+      }
+    );
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.message || "No se pudo eliminar el perfil.");
+    await cargarPerfiles();
+  } catch (err) {
+    window.alert(err.message || "Error al eliminar perfil.");
+    btnEl.disabled = false;
+    btnEl.textContent = "Eliminar perfil";
+  }
+}
+
+// Gestión de sesión del Administrador para agregar / eliminar perfiles
+onAuthStateChanged(auth, (user) => {
+  esAdminSesion = Boolean(
+    user && (user.email || "").toLowerCase().trim() === ADMIN_EMAIL.toLowerCase()
+  );
+  btnAgregarPerfil.hidden = !esAdminSesion;
+  btnAdminLogout.hidden = !esAdminSesion;
+  btnAdminPerfilesAuth.hidden = esAdminSesion;
+  renderizarPerfiles();
+});
+
+function abrirModalPerfil() {
+  if (!esAdminSesion) return;
+  ultimoElementoEnfocado = document.activeElement;
+  formNuevoPerfil.reset();
+  perfilFormError.hidden = true;
+  perfilPreviewImg.hidden = true;
+  perfilPreviewImg.removeAttribute("src");
+  perfilPreviewPlaceholder.hidden = false;
+  perfilFormModal.hidden = false;
+  document.body.classList.add("modal-open");
+  setTimeout(() => perfilNombreInput.focus(), 30);
+}
+
+function cerrarModalPerfil() {
+  if (perfilFormModal.hidden) return;
+  perfilFormModal.hidden = true;
+  document.body.classList.remove("modal-open");
+  if (ultimoElementoEnfocado && typeof ultimoElementoEnfocado.focus === "function") {
+    ultimoElementoEnfocado.focus();
+  }
+}
+
+btnAgregarPerfil.addEventListener("click", abrirModalPerfil);
+btnCerrarPerfilModal.addEventListener("click", cerrarModalPerfil);
+btnCancelarPerfil.addEventListener("click", cerrarModalPerfil);
+perfilModalBackdrop.addEventListener("click", cerrarModalPerfil);
+
+perfilFotoInput.addEventListener("change", () => {
+  const f = perfilFotoInput.files && perfilFotoInput.files[0];
+  if (!f) return;
+  const reader = new FileReader();
+  reader.onload = (ev) => {
+    perfilPreviewImg.src = String(ev.target.result || "");
+    perfilPreviewImg.hidden = false;
+    perfilPreviewPlaceholder.hidden = true;
+  };
+  reader.readAsDataURL(f);
+});
+
+perfilFotoUrl.addEventListener("input", () => {
+  const val = perfilFotoUrl.value.trim();
+  if (perfilFotoInput.files && perfilFotoInput.files.length > 0) return;
+  if (val) {
+    perfilPreviewImg.src = val;
+    perfilPreviewImg.hidden = false;
+    perfilPreviewPlaceholder.hidden = true;
+  } else {
+    perfilPreviewImg.hidden = true;
+    perfilPreviewPlaceholder.hidden = false;
+  }
+});
+
+formNuevoPerfil.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (!esAdminSesion || !auth.currentUser) return;
+  perfilFormError.hidden = true;
+
+  const nombre = perfilNombreInput.value.trim();
+  const titulo = perfilTituloInput.value.trim();
+  const descripcion = perfilDescripcionInput.value.trim();
+  const fotoFile = perfilFotoInput.files && perfilFotoInput.files[0];
+  const fotoUrl = perfilFotoUrl.value.trim();
+
+  if (!nombre || !titulo || !descripcion) {
+    perfilFormError.textContent = "Completa Nombre, Título y Descripción breve.";
+    perfilFormError.hidden = false;
+    return;
+  }
+
+  btnGuardarPerfil.disabled = true;
+  btnGuardarPerfil.textContent = "Guardando...";
+  try {
+    const idToken = await auth.currentUser.getIdToken(true);
+    const fd = new FormData();
+    fd.append("nombre", nombre);
+    fd.append("titulo", titulo);
+    fd.append("descripcion", descripcion);
+    if (fotoFile) fd.append("foto", fotoFile);
+    if (fotoUrl) fd.append("foto_url", fotoUrl);
+
+    const res = await fetch(`${API_BASE}/api/admin/catalogo/perfiles`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${idToken}` },
+      body: fd
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.message || "No se pudo guardar el perfil.");
+
+    cerrarModalPerfil();
+    await cargarPerfiles();
+  } catch (err) {
+    perfilFormError.textContent = err.message || "No se pudo guardar el perfil.";
+    perfilFormError.hidden = false;
+  } finally {
+    btnGuardarPerfil.disabled = false;
+    btnGuardarPerfil.textContent = "Guardar perfil";
+  }
+});
+
+// Acceso discreto de Administrador para gestionar perfiles directamente en esta página
+function abrirModalAdminAuth() {
+  ultimoElementoEnfocado = document.activeElement;
+  formAdminAuth.reset();
+  adminAuthError.hidden = true;
+  adminAuthModal.hidden = false;
+  document.body.classList.add("modal-open");
+  setTimeout(() => adminEmailInput.focus(), 30);
+}
+
+function cerrarModalAdminAuth() {
+  if (adminAuthModal.hidden) return;
+  adminAuthModal.hidden = true;
+  document.body.classList.remove("modal-open");
+  if (ultimoElementoEnfocado && typeof ultimoElementoEnfocado.focus === "function") {
+    ultimoElementoEnfocado.focus();
+  }
+}
+
+btnAdminPerfilesAuth.addEventListener("click", abrirModalAdminAuth);
+btnCerrarAdminAuth.addEventListener("click", cerrarModalAdminAuth);
+adminAuthBackdrop.addEventListener("click", cerrarModalAdminAuth);
+btnAdminLogout.addEventListener("click", () => signOut(auth));
+
+formAdminAuth.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  adminAuthError.hidden = true;
+  const email = adminEmailInput.value.trim();
+  const pass = adminPassInput.value;
+  if (!email || !pass) {
+    adminAuthError.textContent = "Ingresa correo y contraseña.";
+    adminAuthError.hidden = false;
+    return;
+  }
+  btnSubmitAdminAuth.disabled = true;
+  try {
+    const cred = await signInWithEmailAndPassword(auth, email, pass);
+    if ((cred.user.email || "").toLowerCase().trim() !== ADMIN_EMAIL.toLowerCase()) {
+      await signOut(auth);
+      throw new Error("Esta cuenta no tiene permisos de administración.");
+    }
+    cerrarModalAdminAuth();
+    abrirModalPerfil();
+  } catch (err) {
+    adminAuthError.textContent =
+      err && err.code
+        ? "Credenciales incorrectas."
+        : (err && err.message) || "No fue posible iniciar sesión.";
+    adminAuthError.hidden = false;
+  } finally {
+    btnSubmitAdminAuth.disabled = false;
+  }
+});
+
+btnGoogleAdmin.addEventListener("click", async () => {
+  adminAuthError.hidden = true;
+  btnGoogleAdmin.disabled = true;
+  try {
+    const cred = await signInWithPopup(auth, new GoogleAuthProvider());
+    if ((cred.user.email || "").toLowerCase().trim() !== ADMIN_EMAIL.toLowerCase()) {
+      await signOut(auth);
+      throw new Error("Esta cuenta no tiene permisos de administración.");
+    }
+    cerrarModalAdminAuth();
+    abrirModalPerfil();
+  } catch (err) {
+    adminAuthError.textContent =
+      (err && err.message) || "No se completó el acceso con Google.";
+    adminAuthError.hidden = false;
+  } finally {
+    btnGoogleAdmin.disabled = false;
+  }
+});
+
+// Cierre global con tecla Escape
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") {
     if (!playerModal.hidden) {
@@ -592,32 +1113,26 @@ document.addEventListener("keydown", (e) => {
       cerrarModalReproductor();
       return;
     }
+    if (!perfilFormModal.hidden) {
+      e.preventDefault();
+      cerrarModalPerfil();
+      return;
+    }
+    if (!adminAuthModal.hidden) {
+      e.preventDefault();
+      cerrarModalAdminAuth();
+      return;
+    }
     if (!panelBusqueda.hidden) {
       alternarPanelBusqueda(false);
       btnNavBuscar.focus();
-      return;
-    }
-  }
-
-  if (e.key === "Tab" && !playerModal.hidden) {
-    const focusables = playerModal.querySelectorAll(
-      'button:not([hidden]):not([disabled]), audio[controls], [href], [tabindex]:not([tabindex="-1"])'
-    );
-    if (focusables.length === 0) return;
-    const first = focusables[0];
-    const last = focusables[focusables.length - 1];
-    if (e.shiftKey && document.activeElement === first) {
-      e.preventDefault();
-      last.focus();
-    } else if (!e.shiftKey && document.activeElement === last) {
-      e.preventDefault();
-      first.focus();
     }
   }
 });
 
 /* ==========================================================================
-   8. INICIO
+   9. INICIO
    ========================================================================== */
 
 cargarCatalogo();
+cargarPerfiles();

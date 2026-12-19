@@ -4,7 +4,10 @@ import {
   collection,
   query,
   where,
-  getDocs
+  getDocs,
+  doc,
+  setDoc,
+  serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import {
   getAuth,
@@ -44,6 +47,7 @@ auth.languageCode = "es";
 
 const btnNavInicio = document.getElementById("btn-nav-inicio");
 const btnNavBuscar = document.getElementById("btn-nav-buscar");
+const btnNavEntrar = document.getElementById("btn-nav-entrar");
 const panelBusqueda = document.getElementById("barra-busqueda-flotante");
 const formBusqueda = document.getElementById("form-busqueda");
 const inputBuscador = document.getElementById("buscador-peliculas");
@@ -95,6 +99,26 @@ const perfilesEmpty = document.getElementById("perfiles-empty");
 const btnAgregarPerfil = document.getElementById("btn-agregar-perfil");
 const btnAdminPerfilesAuth = document.getElementById("btn-admin-perfiles-auth");
 const btnAdminLogout = document.getElementById("btn-admin-logout");
+const adminCatalogPanel = document.getElementById("admin-catalog-panel");
+const btnAdminPanelLogout = document.getElementById("btn-admin-panel-logout");
+const adminMovieForm = document.getElementById("admin-movie-form");
+const adminMovieTitle = document.getElementById("admin-movie-title");
+const adminMovieSynopsis = document.getElementById("admin-movie-synopsis");
+const adminMovieGenre = document.getElementById("admin-movie-genre");
+const adminMovieYear = document.getElementById("admin-movie-year");
+const adminMovieFormat = document.getElementById("admin-movie-format");
+const adminVideoField = document.getElementById("admin-video-file-field");
+const adminAdTrackField = document.getElementById("admin-ad-track-field");
+const adminMixedAudioField = document.getElementById("admin-mixed-audio-field");
+const adminMovieVideo = document.getElementById("admin-movie-video");
+const adminMovieAdTrack = document.getElementById("admin-movie-ad-track");
+const adminMovieAudio = document.getElementById("admin-movie-audio");
+const adminMovieCover = document.getElementById("admin-movie-cover");
+const adminMovieStatus = document.getElementById("admin-movie-status");
+const btnAdminMovieSubmit = document.getElementById("btn-admin-movie-submit");
+const adminReviewStatus = document.getElementById("admin-review-status");
+const adminReviewEmpty = document.getElementById("admin-review-empty");
+const adminReviewList = document.getElementById("admin-review-list");
 
 // Modal Nuevo Perfil
 const perfilFormModal = document.getElementById("perfil-form-modal");
@@ -127,8 +151,9 @@ let peliculasPublicadas = [];
 let perfilesLista = [];
 let peliculaActivaModal = null;
 let ultimoElementoEnfocado = null;
-let adVideoActiva = true; // Por defecto SIEMPRE activada para usuarios ciegos
+let adVideoActiva = true;
 let esAdminSesion = false;
+let adminReviewItems = [];
 
 /* ==========================================================================
    3. UTILIDADES DE NORMALIZACIÓN, DURACIÓN Y AÑO
@@ -503,6 +528,14 @@ btnNavBuscar.addEventListener("click", () => {
   }
 });
 
+btnNavEntrar.addEventListener("click", () => {
+  if (esAdminSesion) {
+    abrirPanelAdmin();
+  } else {
+    abrirModalAdminAuth();
+  }
+});
+
 btnNavInicio.addEventListener("click", () => {
   restablecerFiltrosYVolverInicio();
   window.scrollTo({ top: 0, behavior: "smooth" });
@@ -536,7 +569,7 @@ btnReintentar.addEventListener("click", cargarCatalogo);
 /* ==========================================================================
    7. REPRODUCTOR MODAL ACCESIBLE:
       - MODO AUDIO: Póster + <audio> con mezcla (audio original + audiodescripción)
-      - MODO VIDEO: <video> original + pista AD sincronizada ACTIVADA POR DEFECTO
+      - MODO VIDEO: <video> original + pista AD sincronizada activada por defecto
         y botón para activar o desactivar la audiodescripción en cualquier momento
    ========================================================================== */
 
@@ -561,7 +594,7 @@ function actualizarUIEstadoAdVideo() {
       "Audiodescripción activada. Pulsa para desactivar la audiodescripción y escuchar solo el audio original del video."
     );
     modalAdStatusText.textContent =
-      "Audiodescripción activada (puedes desactivarla si deseas ver solo con el audio original)";
+      "Audiodescripción activada; el audio original del video se conserva";
   } else {
     btnToggleAdVideo.textContent = "Audiodescripción: Desactivada";
     btnToggleAdVideo.setAttribute(
@@ -569,7 +602,7 @@ function actualizarUIEstadoAdVideo() {
       "Audiodescripción desactivada. Pulsa para activar la pista de audiodescripción."
     );
     modalAdStatusText.textContent =
-      "Reproduciendo solo el audio original del video";
+      "Audiodescripción desactivada; reproduciendo solo el audio original del video";
   }
 }
 
@@ -667,7 +700,7 @@ function abrirModalReproductor(pelicula, triggerEl = null) {
   modalSinopsis.textContent = pelicula.sinopsis;
 
   if (pelicula.esVideo && pelicula.videoUrl) {
-    // MODO VIDEO: pasa video original + pista AD separada ACTIVADA POR DEFECTO
+    // MODO VIDEO: reproduce el audio original y ofrece la pista AD por separado
     modalCardContainer.classList.add("modal-card-video");
     modalBodyLayout.classList.add("is-video-mode");
     modalPosterCol.hidden = true;
@@ -793,7 +826,258 @@ btnCerrarModal.addEventListener("click", cerrarModalReproductor);
 modalBackdrop.addEventListener("click", cerrarModalReproductor);
 
 /* ==========================================================================
-   8. CATÁLOGO DE PERFILES INDEPENDIENTES (MÁSCARA DE CÍRCULO + AGREGAR/ELIMINAR)
+   8. PANEL DEL SUPERADMINISTRADOR: CARGA DIRECTA Y REVISIÓN DE OBRAS
+   ========================================================================== */
+
+function mostrarEstadoAdmin(element, message, isError = false) {
+  element.textContent = message;
+  element.classList.toggle("is-error", isError);
+  element.hidden = !message;
+}
+
+function abrirPanelAdmin() {
+  if (!esAdminSesion) return;
+  adminCatalogPanel.hidden = false;
+  adminCatalogPanel.scrollIntoView({ behavior: "smooth", block: "start" });
+  cargarSolicitudesAdmin();
+}
+
+async function llamadaAdmin(url, options = {}) {
+  if (!auth.currentUser || !esAdminSesion) {
+    throw new Error("Inicia sesión con la cuenta superadmin para continuar.");
+  }
+  const headers = new Headers(options.headers || {});
+  headers.set("Authorization", `Bearer ${await auth.currentUser.getIdToken()}`);
+  if (options.body && !(options.body instanceof FormData)) {
+    headers.set("Content-Type", "application/json");
+  }
+  const response = await fetch(url, { ...options, headers });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(data.message || `Error del servidor (${response.status}).`);
+  }
+  return data;
+}
+
+async function subirArchivoEnPartes(file, uploadId, kind, onProgress) {
+  const chunkSize = 5 * 1024 * 1024;
+  const totalChunks = Math.max(1, Math.ceil(file.size / chunkSize));
+  let result = null;
+  for (let chunkIndex = 0; chunkIndex < totalChunks; chunkIndex += 1) {
+    const start = chunkIndex * chunkSize;
+    const chunk = file.slice(start, Math.min(file.size, start + chunkSize));
+    const formData = new FormData();
+    formData.append("file", chunk, file.name);
+    formData.append("upload_id", uploadId);
+    formData.append("chunk_index", String(chunkIndex));
+    formData.append("total_chunks", String(totalChunks));
+    formData.append("filename", file.name);
+    formData.append("kind", kind);
+    result = await llamadaAdmin(`${API_BASE}/api/admin/catalogo/upload-directo-chunk`, {
+      method: "POST",
+      body: formData
+    });
+    onProgress((chunkIndex + 1) / totalChunks);
+  }
+  if (!result || !result.completed) {
+    throw new Error(`El servidor no terminó de procesar ${file.name}.`);
+  }
+  return result;
+}
+
+function actualizarCamposFormatoAdmin() {
+  const esAudio = adminMovieFormat.value === "audio";
+  adminVideoField.hidden = esAudio;
+  adminAdTrackField.hidden = esAudio;
+  adminMixedAudioField.hidden = !esAudio;
+  adminMovieVideo.required = !esAudio;
+  adminMovieAudio.required = esAudio;
+}
+
+adminMovieFormat.addEventListener("change", actualizarCamposFormatoAdmin);
+adminMovieYear.value = String(new Date().getFullYear());
+actualizarCamposFormatoAdmin();
+
+adminMovieForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (!esAdminSesion || !auth.currentUser) return;
+  mostrarEstadoAdmin(adminMovieStatus, "");
+
+  const esVideo = adminMovieFormat.value === "video";
+  const videoFile = adminMovieVideo.files[0];
+  const audioFile = adminMovieAudio.files[0];
+  const adTrackFile = adminMovieAdTrack.files[0];
+  const coverFile = adminMovieCover.files[0];
+  const titulo = adminMovieTitle.value.trim();
+  const sinopsis = adminMovieSynopsis.value.trim();
+  const genero = adminMovieGenre.value.trim() || "Cortometraje";
+  const anio = Number(adminMovieYear.value) || new Date().getFullYear();
+
+  if (!titulo || !sinopsis || (esVideo && !videoFile) || (!esVideo && !audioFile)) {
+    mostrarEstadoAdmin(adminMovieStatus, "Completa título, sinopsis y el archivo requerido para el formato.", true);
+    return;
+  }
+  if (esVideo && !videoFile.name.toLowerCase().endsWith(".mp4")) {
+    mostrarEstadoAdmin(adminMovieStatus, "El archivo de video debe ser .MP4.", true);
+    return;
+  }
+  if (esVideo && adTrackFile && !adTrackFile.name.toLowerCase().endsWith(".mp3")) {
+    mostrarEstadoAdmin(adminMovieStatus, "La pista separada de audiodescripción debe ser .MP3.", true);
+    return;
+  }
+  if (!esVideo && !audioFile.name.toLowerCase().endsWith(".mp3")) {
+    mostrarEstadoAdmin(adminMovieStatus, "El audio mezclado debe ser .MP3.", true);
+    return;
+  }
+
+  const uploadId = `cpc_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
+  btnAdminMovieSubmit.disabled = true;
+  try {
+    let mediaResult;
+    let videoResult = null;
+    let adTrackResult = null;
+    if (esVideo) {
+      mostrarEstadoAdmin(adminMovieStatus, "Subiendo y optimizando el video...");
+      videoResult = await subirArchivoEnPartes(videoFile, uploadId, "media", (progress) => {
+        mostrarEstadoAdmin(adminMovieStatus, `Subiendo video: ${Math.round(progress * 100)}%`);
+      });
+      mediaResult = videoResult;
+      if (adTrackFile) {
+        mostrarEstadoAdmin(adminMovieStatus, "Subiendo pista de audiodescripción...");
+        adTrackResult = await subirArchivoEnPartes(adTrackFile, uploadId, "media", (progress) => {
+          mostrarEstadoAdmin(adminMovieStatus, `Subiendo audiodescripción: ${Math.round(progress * 100)}%`);
+        });
+      }
+    } else {
+      mostrarEstadoAdmin(adminMovieStatus, "Subiendo el audio mezclado...");
+      mediaResult = await subirArchivoEnPartes(audioFile, uploadId, "media", (progress) => {
+        mostrarEstadoAdmin(adminMovieStatus, `Subiendo audio: ${Math.round(progress * 100)}%`);
+      });
+    }
+
+    let portadaUrl = mediaResult.auto_cover_url || "";
+    if (coverFile) {
+      mostrarEstadoAdmin(adminMovieStatus, "Subiendo y optimizando la portada...");
+      const coverResult = await subirArchivoEnPartes(coverFile, uploadId, "portada", (progress) => {
+        mostrarEstadoAdmin(adminMovieStatus, `Subiendo portada: ${Math.round(progress * 100)}%`);
+      });
+      portadaUrl = coverResult.portada_url;
+    }
+
+    mostrarEstadoAdmin(adminMovieStatus, "Publicando la película...");
+    const documentData = {
+      proyecto_id: uploadId,
+      publicada: true,
+      estado: "publicada",
+      tipo_medio: esVideo ? "video" : "audio",
+      titulo,
+      sinopsis,
+      genero,
+      anio,
+      duracion: (esVideo ? videoResult.duracion : mediaResult.duracion) || "",
+      duracion_segundos: Number((esVideo ? videoResult.duracion_segundos : mediaResult.duracion_segundos) || 0),
+      video_url: esVideo ? videoResult.video_url : "",
+      audio_url: esVideo ? "" : mediaResult.audio_url,
+      ad_track_url: esVideo && adTrackFile ? adTrackResult.audio_url : "",
+      tiene_ad_separada: Boolean(esVideo && adTrackFile),
+      portada_url: portadaUrl,
+      fecha_publicacion: serverTimestamp(),
+      updatedAt: serverTimestamp()
+    };
+    await setDoc(doc(db, "catalogo_peliculas", uploadId), documentData);
+    adminMovieForm.reset();
+    adminMovieGenre.value = "Cortometraje";
+    adminMovieYear.value = String(new Date().getFullYear());
+    adminMovieFormat.value = "video";
+    actualizarCamposFormatoAdmin();
+    mostrarEstadoAdmin(adminMovieStatus, `“${titulo}” se publicó correctamente.`);
+    await cargarCatalogo();
+  } catch (error) {
+    console.error("Error al agregar película:", error);
+    mostrarEstadoAdmin(adminMovieStatus, error.message || "No se pudo agregar la película.", true);
+  } finally {
+    btnAdminMovieSubmit.disabled = false;
+  }
+});
+
+function renderizarSolicitudesAdmin(items) {
+  adminReviewList.textContent = "";
+  const pendientes = items.filter((item) => item.estado === "en_revision" && !item.publicada);
+  adminReviewEmpty.hidden = pendientes.length > 0;
+  if (!pendientes.length) return;
+
+  const fragment = document.createDocumentFragment();
+  pendientes.forEach((item) => {
+    const card = document.createElement("article");
+    card.className = "admin-review-card";
+    const title = document.createElement("h4");
+    title.textContent = item.titulo || "Sin título";
+    const detail = document.createElement("p");
+    detail.textContent = `${item.genero || "Cortometraje"} · ${item.email_creador || "Colaborador"}`;
+    const synopsis = document.createElement("p");
+    synopsis.textContent = item.sinopsis || "Sin sinopsis.";
+    const controls = document.createElement("div");
+    controls.className = "admin-review-actions";
+    const format = document.createElement("select");
+    format.className = "form-text-input";
+    format.setAttribute("aria-label", `Formato de publicación para ${title.textContent}`);
+    format.innerHTML = '<option value="video">Video + AD opcional</option><option value="audio">Solo audio mezclado</option>';
+    const publishButton = document.createElement("button");
+    publishButton.type = "button";
+    publishButton.className = "btn-gold-solid";
+    publishButton.textContent = "Publicar";
+    publishButton.addEventListener("click", () => revisarSolicitudAdmin(item, "aprobar", format.value, card));
+    const rejectButton = document.createElement("button");
+    rejectButton.type = "button";
+    rejectButton.className = "btn-secondary-pill";
+    rejectButton.textContent = "Rechazar";
+    rejectButton.addEventListener("click", () => revisarSolicitudAdmin(item, "rechazar", "", card));
+    controls.append(format, publishButton, rejectButton);
+    card.append(title, detail, synopsis, controls);
+    fragment.appendChild(card);
+  });
+  adminReviewList.appendChild(fragment);
+}
+
+async function cargarSolicitudesAdmin() {
+  if (!esAdminSesion) return;
+  mostrarEstadoAdmin(adminReviewStatus, "Cargando obras pendientes...");
+  try {
+    const data = await llamadaAdmin(`${API_BASE}/api/admin/catalogo/cola`);
+    adminReviewItems = Array.isArray(data.items) ? data.items : [];
+    renderizarSolicitudesAdmin(adminReviewItems);
+    mostrarEstadoAdmin(adminReviewStatus, "");
+  } catch (error) {
+    mostrarEstadoAdmin(adminReviewStatus, error.message || "No se pudo cargar la cola de revisión.", true);
+  }
+}
+
+async function revisarSolicitudAdmin(item, accion, formato, card) {
+  if (!esAdminSesion || !auth.currentUser) return;
+  if (accion === "aprobar" && !window.confirm(`¿Publicar “${item.titulo || "Sin título"}” en el catálogo?`)) return;
+  if (accion === "rechazar" && !window.confirm(`¿Rechazar “${item.titulo || "Sin título"}”?`)) return;
+  const buttons = card.querySelectorAll("button");
+  buttons.forEach((button) => { button.disabled = true; });
+  mostrarEstadoAdmin(adminReviewStatus, accion === "aprobar" ? "Procesando publicación..." : "Rechazando obra...");
+  try {
+    const path = accion === "aprobar"
+      ? `${API_BASE}/api/admin/catalogo/${encodeURIComponent(item.proyecto_id || item.id)}/aprobar`
+      : `${API_BASE}/api/admin/catalogo/${encodeURIComponent(item.proyecto_id || item.id)}/rechazar`;
+    const body = accion === "aprobar"
+      ? { formato_publicacion: formato }
+      : { motivo: "Rechazada por el administrador." };
+    const data = await llamadaAdmin(path, { method: "POST", body: JSON.stringify(body) });
+    mostrarEstadoAdmin(adminReviewStatus, data.message || "La solicitud se procesó correctamente.");
+    await cargarSolicitudesAdmin();
+    if (accion === "aprobar") await cargarCatalogo();
+  } catch (error) {
+    mostrarEstadoAdmin(adminReviewStatus, error.message || "No se pudo procesar la solicitud.", true);
+    buttons.forEach((button) => { button.disabled = false; });
+  }
+}
+
+/* ==========================================================================
+   9. CATÁLOGO DE PERFILES INDEPENDIENTES (MÁSCARA DE CÍRCULO + AGREGAR/ELIMINAR)
    ========================================================================== */
 
 function obtenerIniciales(nombre) {
@@ -926,10 +1210,17 @@ onAuthStateChanged(auth, (user) => {
   esAdminSesion = Boolean(
     user && (user.email || "").toLowerCase().trim() === ADMIN_EMAIL.toLowerCase()
   );
+  btnNavEntrar.textContent = esAdminSesion ? "Panel Admin" : "Entrar";
+  btnNavEntrar.setAttribute(
+    "aria-label",
+    esAdminSesion ? "Abrir el panel de administración" : "Iniciar sesión como administrador"
+  );
+  adminCatalogPanel.hidden = !esAdminSesion;
   btnAgregarPerfil.hidden = !esAdminSesion;
   btnAdminLogout.hidden = !esAdminSesion;
   btnAdminPerfilesAuth.hidden = esAdminSesion;
   renderizarPerfiles();
+  if (esAdminSesion) cargarSolicitudesAdmin();
 });
 
 function abrirModalPerfil() {
@@ -1054,6 +1345,7 @@ btnAdminPerfilesAuth.addEventListener("click", abrirModalAdminAuth);
 btnCerrarAdminAuth.addEventListener("click", cerrarModalAdminAuth);
 adminAuthBackdrop.addEventListener("click", cerrarModalAdminAuth);
 btnAdminLogout.addEventListener("click", () => signOut(auth));
+btnAdminPanelLogout.addEventListener("click", () => signOut(auth));
 
 formAdminAuth.addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -1073,7 +1365,7 @@ formAdminAuth.addEventListener("submit", async (e) => {
       throw new Error("Esta cuenta no tiene permisos de administración.");
     }
     cerrarModalAdminAuth();
-    abrirModalPerfil();
+    abrirPanelAdmin();
   } catch (err) {
     adminAuthError.textContent =
       err && err.code
@@ -1095,7 +1387,7 @@ btnGoogleAdmin.addEventListener("click", async () => {
       throw new Error("Esta cuenta no tiene permisos de administración.");
     }
     cerrarModalAdminAuth();
-    abrirModalPerfil();
+    abrirPanelAdmin();
   } catch (err) {
     adminAuthError.textContent =
       (err && err.message) || "No se completó el acceso con Google.";

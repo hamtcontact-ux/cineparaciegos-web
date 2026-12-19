@@ -1,31 +1,46 @@
 # CineParaCiegos (`cineparaciegos.com`)
 
-Portal público de streaming de películas y cortometrajes audiodescritos con estética oscura estilo **Netflix / PelisMaster / Flixcorn**, **100% accesible** para lectores de pantalla (NVDA, JAWS, VoiceOver) y navegación por teclado.
+Catálogo público de películas accesibles, publicado en el VPS con Coolify y conectado al proyecto Firebase `audescai-tech`.
 
-## Características principales
+## Sitio público
 
-- **Sistema de diseño oscuro**: `--bg: #141414`, `--bg-2: #1f1f1f`, `--bg-3: #2c2c2c`, `--primary: #e50914`, `--secondary: #f5c518`.
-- **Consulta pública segura en Cloud Firestore (`audescai-tech`)**: filtra estrictamente la colección `catalogo_peliculas` con `where("publicada", "==", true)`.
-- **Hero Banner + Filas por Género + Buscador en vivo**: búsqueda instantánea por título o género y píldoras rápidas de filtrado.
-- **Reproductor de audio fijo inferior estilo Plyr / PelisMaster**:
-  - Portada miniatura, título, Play/Pausa, `-15s` / `+15s`, barra de progreso roja (`#e50914`) y control de volumen deslizable rojo con `--value` dinámico y atributos ARIA (`role="slider"`, `aria-label="Volumen"`, `aria-valuemin="0"`, `aria-valuemax="100"`).
-  - Atajos de teclado: `Tab`, `Espacio` (Play/Pausa) y `Flechas Izquierda/Derecha` (`-15s` / `+15s`).
-- **Autenticación unificada con `audescai.tech` + Panel de Administrador**:
-  - Modal de inicio de sesión, registro y verificación de correo idéntico a `audescai.tech`.
-  - Al iniciar sesión con cuenta Admin (`editor.online.latam@gmail.com` o `role == "admin"`), habilita la subida, edición y eliminación directa de películas (con conversión automática de portadas a WebP, autodetección de duración MP3 y soporte para Firebase Storage o URLs de `api.audescai.tech`).
-- **Despliegue ligero en Coolify**: contenedor `nginx:alpine` en el puerto `80` (`/healthz`).
+- Consulta `catalogo_peliculas` en Firestore filtrando siempre `publicada == true`.
+- Las portadas, videos y audios se sirven desde `api.audescai.tech`, con archivos persistentes en el VPS.
+- El reproductor admite dos formatos:
+  - **Video:** MP4 optimizado con su audio original. Si el documento tiene `ad_track_url`, la pista MP3 sincronizada empieza activada y el espectador puede desactivarla o reactivarla.
+  - **Solo audio:** MP3 mezclado con el audio original y la audiodescripción.
 
-## Esquema de `catalogo_peliculas` en Cloud Firestore
+## Panel de superadministrador
+
+El botón **Entrar** permite iniciar sesión con la cuenta superadmin `editor.online.latam@gmail.com`. Después de autenticarla, el panel permite:
+
+- Agregar y publicar una película como video MP4, con una pista AD MP3 opcional, o como audio MP3 mezclado.
+- Subir medios por fragmentos al endpoint `POST /api/admin/catalogo/upload-directo-chunk`; el backend optimiza el video y las portadas.
+- Revisar solicitudes enviadas por colaboradores, publicarlas como video o audio, o rechazarlas.
+- Agregar y eliminar perfiles del equipo.
+
+La escritura del catálogo se restringe a superadmin mediante las reglas de Firestore. El panel también envía el token Firebase a los endpoints de administración, que vuelven a validar la identidad en el backend.
+
+## Esquema de `catalogo_peliculas`
+
+Video con pista de audiodescripción separada, activada por defecto y conmutable por el espectador:
 
 ```json
 {
   "publicada": true,
+  "tipo_medio": "video",
   "titulo": "Nombre de la película",
   "sinopsis": "Sinopsis accesible...",
   "genero": "Drama",
-  "duracion": "1 h 42 min",
-  "audio_url": "https://api.audescai.tech/.../audio.mp3",
-  "portada_url": "https://.../portada.webp",
-  "fecha_publicacion": "Timestamp"
+  "video_url": "https://api.audescai.tech/api/catalogo/media/ID.mp4",
+  "ad_track_url": "https://api.audescai.tech/api/catalogo/media/ID.mp3",
+  "tiene_ad_separada": true,
+  "portada_url": "https://api.audescai.tech/api/catalogo/media/ID.webp"
 }
 ```
+
+Para una película solo de audio, se publica `tipo_medio: "audio"` y `audio_url` debe apuntar al MP3 mezclado; `video_url` y `ad_track_url` quedan vacíos.
+
+## Despliegue
+
+El contenedor nginx sirve los archivos estáticos en el puerto 80. Coolify administra el servicio `WEB_CINEPARACIEGOS`.

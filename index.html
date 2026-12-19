@@ -36,13 +36,14 @@
         <span>Buscar</span>
       </button>
 
-      <a
-        href="https://audescai.tech"
+      <button
+        type="button"
+        id="btn-nav-entrar"
         class="pill-enter-link"
-        aria-label="Entrar a AudescAI.tech para creadores y editores"
+        aria-label="Iniciar sesión como administrador"
       >
         Entrar
-      </a>
+      </button>
     </nav>
 
     <!-- Buscador desplegable en tiempo real por título o género -->
@@ -153,6 +154,79 @@
       <div id="grid-peliculas" class="posters-grid" role="list" hidden></div>
     </section>
 
+    <section id="admin-catalog-panel" class="admin-catalog-panel" aria-labelledby="admin-catalog-title" hidden>
+      <div class="section-header">
+        <div class="section-title-group">
+          <span class="section-badge-icon" aria-hidden="true">★</span>
+          <h2 id="admin-catalog-title" class="section-title">Administrar CineParaCiegos</h2>
+        </div>
+        <button type="button" id="btn-admin-panel-logout" class="btn-discreet-admin">
+          Cerrar sesión
+        </button>
+      </div>
+
+      <div class="admin-catalog-grid">
+        <form id="admin-movie-form" class="admin-movie-form" novalidate>
+          <h3 class="admin-panel-subtitle">Agregar película</h3>
+          <div class="form-field">
+            <label for="admin-movie-title" class="form-field-label">Título *</label>
+            <input id="admin-movie-title" class="form-text-input" maxlength="160" required>
+          </div>
+          <div class="form-field">
+            <label for="admin-movie-synopsis" class="form-field-label">Sinopsis accesible *</label>
+            <textarea id="admin-movie-synopsis" class="form-text-input form-textarea" rows="3" maxlength="3000" required></textarea>
+          </div>
+          <div class="admin-movie-fields">
+            <div class="form-field">
+              <label for="admin-movie-genre" class="form-field-label">Género</label>
+              <input id="admin-movie-genre" class="form-text-input" maxlength="80" value="Cortometraje">
+            </div>
+            <div class="form-field">
+              <label for="admin-movie-year" class="form-field-label">Año</label>
+              <input id="admin-movie-year" class="form-text-input" type="number" min="1900" max="2100">
+            </div>
+          </div>
+          <div class="form-field">
+            <label for="admin-movie-format" class="form-field-label">Formato para el catálogo</label>
+            <select id="admin-movie-format" class="form-text-input">
+              <option value="video">Video optimizado + pista AD opcional</option>
+              <option value="audio">Solo audio mezclado (original + AD)</option>
+            </select>
+          </div>
+          <div class="form-field" id="admin-video-file-field">
+            <label for="admin-movie-video" class="form-field-label">Video optimizado (.MP4) *</label>
+            <input id="admin-movie-video" class="form-file-input" type="file" accept="video/mp4,.mp4">
+          </div>
+          <div class="form-field" id="admin-ad-track-field">
+            <label for="admin-movie-ad-track" class="form-field-label">Pista de audiodescripción sincronizada (.MP3, opcional)</label>
+            <input id="admin-movie-ad-track" class="form-file-input" type="file" accept="audio/mpeg,.mp3">
+            <span class="admin-field-help">Si la agregas, el espectador podrá activarla o desactivarla durante el video.</span>
+          </div>
+          <div class="form-field" id="admin-mixed-audio-field" hidden>
+            <label for="admin-movie-audio" class="form-field-label">Audio mezclado (.MP3) *</label>
+            <input id="admin-movie-audio" class="form-file-input" type="file" accept="audio/mpeg,.mp3">
+            <span class="admin-field-help">Debe incluir el audio original y la audiodescripción mezclados.</span>
+          </div>
+          <div class="form-field">
+            <label for="admin-movie-cover" class="form-field-label">Portada (opcional)</label>
+            <input id="admin-movie-cover" class="form-file-input" type="file" accept="image/*">
+          </div>
+          <p id="admin-movie-status" class="admin-action-status" role="status" aria-live="polite" hidden></p>
+          <button type="submit" id="btn-admin-movie-submit" class="btn-gold-solid">
+            Subir y publicar película
+          </button>
+        </form>
+
+        <section class="admin-review-section" aria-labelledby="admin-review-title">
+          <h3 id="admin-review-title" class="admin-panel-subtitle">Obras enviadas por colaboradores</h3>
+          <p class="admin-field-help">Elige si publicar cada obra como video con audiodescripción opcional o como audio mezclado. También puedes rechazarla.</p>
+          <p id="admin-review-status" class="admin-action-status" role="status" aria-live="polite" hidden></p>
+          <div id="admin-review-empty" class="admin-review-empty" hidden>No hay obras pendientes de revisión.</div>
+          <div id="admin-review-list" class="admin-review-list"></div>
+        </section>
+      </div>
+    </section>
+
     <!-- 2. MENSAJE INFERIOR DE CRÉDITO A AUDESCAI.TECH -->
     <section class="audescai-credit-banner" aria-label="Información sobre AudescAI.tech">
       <div class="audescai-credit-content">
@@ -259,7 +333,7 @@
             playsinline
             preload="metadata"
           ></video>
-          <!-- Pista separada de audiodescripción sincronizada con el video (activada por defecto) -->
+          <!-- Pista separada de audiodescripción sincronizada con el video -->
           <audio id="modal-ad-sync-player" preload="auto" hidden></audio>
         </div>
 
@@ -268,7 +342,7 @@
           <div class="modal-ad-toggle-info">
             <span class="modal-badge-ad">AD</span>
             <span id="modal-ad-status-text" class="modal-ad-status-text">
-              Pista de audiodescripción activada por defecto
+              Audiodescripción activada por defecto; puedes desactivarla durante la reproducción
             </span>
           </div>
           <button
@@ -451,7 +525,7 @@
 
       <h2 id="admin-auth-titulo" class="form-modal-title">Acceso de Administrador</h2>
       <p class="form-modal-subtitle">
-        Inicia sesión con la cuenta administradora para agregar o eliminar perfiles.
+        Inicia sesión con la cuenta superadmin para agregar películas, revisar obras y administrar perfiles.
       </p>
 
       <form id="form-admin-auth" class="profile-form" novalidate>
@@ -488,6 +562,7 @@
             Ingresar
           </button>
         </div>
+        <a class="admin-login-studio-link" href="https://audescai.tech">Entrar a AudescAI para editar proyectos</a>
       </form>
     </div>
   </div>
